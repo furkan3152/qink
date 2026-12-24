@@ -12,7 +12,7 @@ signatures (SLH-DSA, FIPS 205) instead of an ordinary wallet key.
 | `scenes/` | The four rooms, modelled and lit in Blender, baked one light at a time |
 | `site/` | The website: the building, the gallery, the vault, the launch desk |
 | `brand/` | Avatar, name, banners |
-| `docs/` | [The world](docs/world.md) and [the launch guide, in Turkish](docs/yayin.md) |
+| `docs/` | [The whole project, in Turkish](docs/tanitim.md), [the world](docs/world.md) and [the launch guide, in Turkish](docs/yayin.md) |
 
 ## The contracts
 
