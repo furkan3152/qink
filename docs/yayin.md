@@ -54,6 +54,8 @@ Her kontratın yanındaki **Doğrulama dosyası**nı indir, **doğrulama sayfas�
 
 Masadaki "Siteyi aç" kutusunu kopyala, `site/src/deployed.json` dosyasına yapıştır, `opensea` alanına koleksiyon sayfanın adresini yaz ve gönder. Site kendiliğinden canlı hâle geçer.
 
+Önizleme şu an Render'da: `https://qink.onrender.com`. Güvenlik başlıkları `site/vercel.json` içinde ve yalnız Vercel'de çalışır. Gerçek yayını Vercel'den yap, Render'da kalacaksan aynı başlıkları Render panelindeki **Headers** bölümüne gir.
+
 ## 5. Mint bitince
 
 1. Masada **Başlat**: mint kapanır, sırayı belirleyecek blok seçilir. 3.333'ten az çıktıysa sayı orada kalır.
