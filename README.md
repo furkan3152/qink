@@ -1,0 +1,61 @@
+# Q!NK
+
+3,333 cats made of ink, on [Ink](https://inkonchain.com). The mint is on OpenSea. Any cat can open a vault that listens to post-quantum
+signatures (SLH-DSA, FIPS 205) instead of an ordinary wallet key.
+
+**Not live yet, and no outside audit yet.** Treat a vault as a place for a cat and pocket money until somebody has done one.
+
+| Folder | What is in it |
+|---|---|
+| `contracts/` | The collection, the vaults, the signature check and the canary. Solidity, Foundry |
+| `art/` | The shader that draws the cats, the list of all 3,333, the printer and the IPFS packer |
+| `scenes/` | The four rooms, modelled and lit in Blender, baked one light at a time |
+| `site/` | The website: the building, the gallery, the vault, the launch desk |
+| `brand/` | Avatar, name, banners |
+| `docs/` | [The world](docs/world.md) and [the launch guide, in Turkish](docs/yayin.md) |
+
+## The contracts
+
+- **`Qink`** is an ERC-721 on top of OpenSea's `ERC721SeaDrop`. After the mint, `startDrying` names a block that does not exist yet and `dry`
+  turns its hash into the order of the pictures. The folder of pictures is locked at `startDrying`. `tokenURI` points to `awake/`, `asleep/` or
+  `alarm/`, depending on where the cat is and on the canary.
+- **`InkVaults`** opens a vault when a cat is sent to it with `safeTransferFrom` and a signed letter. One cat opens one vault. Nobody can
+  open, stop or upgrade a vault from outside.
+- **`InkVault`** is the vault: a small smart account. Its key is an SLH-DSA-SHA2-128s public key. A wallet can be added as a second lock, the
+  key can be changed, and an heir can take over after a silence of the owner's choosing.
+- **`InkSeal`** checks SLH-DSA-SHA2-128s signatures in about 760,000 gas. It passes NIST's own test vectors for this set.
+- **`Canary`** holds a bounty for a signature by an address whose key nobody has ever had, because the address was made from a hash. If someone
+  collects it, ordinary signatures can be forged, and all pictures switch to the alarm edition.
+
+What a vault does not protect from: a mistake in these contracts, lost words, tokens whose issuer can freeze or move them, and Ink itself, whose
+bridge and operators sign the ordinary way. An NFT sent to `InkVaults` with plain `transferFrom` is lost, so always use the site or `safeTransferFrom`.
+
+```bash
+cd contracts && npm install && forge test
+```
+
+## The site
+
+```bash
+cd site && npm install && npm run dev
+```
+
+`site/src/deployed.json` holds the addresses. While it is empty the site runs as a preview and the vault works in practice mode only.
+`/desk` puts the contracts on the chain from a browser wallet. After a change in `contracts/`, refresh what the desk deploys with
+`forge build` and `node site/scripts/artifacts.mjs`, which also checks that the verification files compile to exactly the same code.
+
+`node site/test/rehearsal.mjs` plays the whole life of a cat on a local chain through the real pages: launch desk, SeaDrop mint, drying,
+opening a vault, sending ETH out of it, waking the cat. It needs Foundry and Playwright.
+
+`node site/scripts/pictures.mjs http://localhost:5173` takes the banners in `brand/` straight from the rooms while `npm run dev` is running.
+
+## The cats
+
+```bash
+cd art
+node tools/roll.mjs        # picks the 3,333 cats and writes collection.json
+node tools/print.mjs       # draws them in three editions into site/public/cats
+node tools/pack.mjs        # gets pictures and metadata ready for IPFS
+```
+
+Q!NK is not run by, or connected to, Ink, Kraken, OpenSea or NIST.
