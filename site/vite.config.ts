@@ -14,9 +14,13 @@ const pages = (dist: string) => {
   for (const { plate, name } of cats) put(`cats/${plate}`, home.replace('og:title" content="Q!NK, cats made of ink"', () => `og:title" content="${name === 'Q!NK' ? 'Q!NK, the odd one' : `${name}, Q!NK`}"`).replace('/share.png"', `/cats/awake/${plate}.png"`).replace('summary_large_image', 'summary'))
 }
 
+// the rules from vercel.json also travel inside the page, for hosts that do not send them. A page cannot carry frame-ancestors, main.tsx does that part
+const rules = (JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as { headers: { headers: { key: string; value: string }[] }[] }).headers[0].headers.find(h => h.key === 'Content-Security-Policy')!.value.replace(/; frame-ancestors [^;]*/, '')
+const guard = `<meta http-equiv="Content-Security-Policy" content="${rules}">\n<meta name="referrer" content="strict-origin-when-cross-origin">`
+
 export default defineConfig({
   // search engines stay out until the contracts are on the chain
-  plugins: [react(), { name: 'head', transformIndexHtml: (html: string) => html.replace('%SITE%', host).replace('</head>', live ? '</head>' : '<meta name="robots" content="noindex">\n</head>') }, { name: 'pages', writeBundle: ({ dir }) => pages(dir!) }],
+  plugins: [react(), { name: 'head', transformIndexHtml: (html: string, { server }: { server?: unknown }) => html.replace('<meta charset="utf-8">', m => (server ? m : `${m}\n${guard}`)).replace('%SITE%', host).replace('</head>', live ? '</head>' : '<meta name="robots" content="noindex">\n</head>') }, { name: 'pages', writeBundle: ({ dir }) => pages(dir!) }],
   cacheDir: process.env.VITE_CACHE || 'node_modules/.vite', // the rehearsal runs two servers next to yours
   server: { fs: { allow: ['..'] } },
   worker: { format: 'es' },
