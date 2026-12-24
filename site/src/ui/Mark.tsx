@@ -1,2 +1,4 @@
-/** The name in wet ink. A cat lives in the Q and blinks now and then. Drawn by art/tools/logo.py. */
-export const Mark = () => <span className="name" role="img" aria-label="Q!NK" />
+import { letters } from './letters'
+const drawn = { __html: letters() }
+/** The name. The eye in the Q blinks now and then and opens wide when you come near. */
+export const Mark = () => <span className="name" role="img" aria-label="Q!NK" dangerouslySetInnerHTML={drawn} />
