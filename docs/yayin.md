@@ -48,7 +48,7 @@ Her kontratın yanındaki **Doğrulama dosyası**nı indir, **doğrulama sayfas�
 4. Drop'u kur: fiyat, başlangıç ve bitiş, cüzdan başına sınır, ödeme adresi. Birden çok aşama varsa cüzdan sınırları toplanır.
 5. Mint sırasında arzı da fiyatı da yükseltme.
 
-**Önce prova yap.** Studio'nun kendi kurduğun kontratı nasıl tanıdığını buradan deneyemedim. Koleksiyonu duyurmadan önce masadan ayrı bir deneme takımı kur, Studio'da aç, bir tane mint et, kasaya koy, geri al. Studio kontratı görmezse duyuruyu yapma.
+**Önce prova yap.** Kurulum, mint, kurutma ve kasa, Ink ağının bir kopyasında gerçek SeaDrop kontratıyla denendi ve geçti. Denenemeyen tek yer Studio'nun kendisi: kendi kurduğun kontratı nasıl tanıdığı. Koleksiyonu duyurmadan önce masadan ayrı bir deneme takımı kur, Studio'da aç, bir tane mint et, kasaya koy, geri al. Studio kontratı görmezse duyuruyu yapma.
 
 ## 4. Siteyi canlıya al
 

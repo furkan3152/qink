@@ -46,8 +46,11 @@ cd site && npm install && npm run dev
 
 `node site/test/rehearsal.mjs` plays the whole life of a cat on a local chain through the real pages: launch desk, SeaDrop mint, drying,
 opening a vault, sending ETH out of it, waking the cat. It needs Foundry and Playwright.
+With `FORK=https://rpc-gel.inkonchain.com` in front it does the same on a copy of Ink itself, against the SeaDrop that is deployed there. Nothing is spent.
 
 `node site/scripts/pictures.mjs http://localhost:5173` takes the banners in `brand/` straight from the rooms while `npm run dev` is running.
+`node site/scripts/logo.mjs` writes the name, the avatar and the icons from `site/src/ui/letters.ts`. The letters ! N K are drawn after
+Gravitas One by Sorkin Type, SIL Open Font License.
 
 ## The cats
 

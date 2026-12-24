@@ -1,5 +1,6 @@
 // The whole life of a cat on a local chain, through the real pages: launch desk, SeaDrop mint, drying, opening a vault, sending ETH out of it, waking the cat.
 // Needs Foundry, `forge build` in contracts/ and `node scripts/artifacts.mjs`. Run: node test/rehearsal.mjs [folder for screenshots]
+// FORK=https://rpc-gel.inkonchain.com node test/rehearsal.mjs plays it on a copy of Ink itself, with the SeaDrop that is really there. Nothing is spent.
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -7,15 +8,15 @@ import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
 import { createPublicClient, createWalletClient, http, parseAbi, parseEther } from 'viem'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const tabs = [], here = new URL('../', import.meta.url).pathname, shots = process.argv[2], RPC = 'http://127.0.0.1:8547', ID = 31337, SEADROP = '0x00005EA00Ac477B1030CE78506496e8C2dE24bf5', kids = [], wait = ms => new Promise(r => setTimeout(r, ms))
+const tabs = [], here = new URL('../', import.meta.url).pathname, shots = process.argv[2], RPC = 'http://127.0.0.1:8547', FORK = process.env.FORK, ID = FORK ? 57073 : 31337, SEADROP = '0x00005EA00Ac477B1030CE78506496e8C2dE24bf5', kids = [], wait = ms => new Promise(r => setTimeout(r, ms))
 const run = (cmd, args, env = {}) => { const c = spawn(cmd, args, { cwd: here, env: { ...process.env, ...env }, stdio: 'ignore' }); kids.push(c); return c }, up = async url => { for (let i = 0; i < 120; i++) { try { await fetch(url); return } catch { await wait(250) } } throw new Error(url + ' did not start') }
-const site = async (port, env) => { run('node', ['node_modules/vite/bin/vite.js', '--port', String(port), '--strictPort', '--bypass-lock'], { VITE_CACHE: `node_modules/.vite-${port}`, VITE_RPC: RPC, VITE_CHAIN: String(ID), VITE_MULTICALL: 'no', ...env }); await up(`http://localhost:${port}/`); return `http://localhost:${port}` }
+const site = async (port, env) => { run('node', ['node_modules/vite/bin/vite.js', '--port', String(port), '--strictPort', '--bypass-lock'], { VITE_CACHE: `node_modules/.vite-${port}`, VITE_RPC: RPC, VITE_CHAIN: String(ID), ...(FORK ? {} : { VITE_MULTICALL: 'no' }), ...env }); await up(`http://localhost:${port}/`); return `http://localhost:${port}` }
 if (shots) mkdirSync(shots, { recursive: true })
 try {
-  run(process.env.ANVIL || homedir() + '/.foundry/bin/anvil', ['--port', '8547', '--hardfork', 'cancun', '--silent']); await up(RPC)
+  run(process.env.ANVIL || homedir() + '/.foundry/bin/anvil', ['--port', '8547', '--silent', ...(FORK ? ['--fork-url', FORK, '--mnemonic-random'] : ['--hardfork', 'cancun'])]); await up(RPC)
   const chain = { id: ID, name: 'local', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: { default: { http: [RPC] } } }, read = createPublicClient({ chain, transport: http(RPC), cacheTime: 0 }), send = createWalletClient({ chain, transport: http(RPC) }), rpc = (method, params = []) => read.request({ method, params }), [owner, ana, bob] = await rpc('eth_accounts')
   const done = async h => { const r = await read.waitForTransactionReceipt({ hash: h }); assert.equal(r.status, 'success'); return r }
-  const drop = JSON.parse(readFileSync(here + '../contracts/out/SeaDrop.sol/SeaDrop.json', 'utf8')), at = (await done(await send.sendTransaction({ account: owner, data: drop.bytecode.object }))).contractAddress; await rpc('anvil_setCode', [SEADROP, await read.getCode({ address: at })]); await rpc('anvil_setStorageAt', [SEADROP, '0x0', await read.getStorageAt({ address: at, slot: '0x0' })]) // its reentrancy lock starts at 1
+  if (!FORK) { const drop = JSON.parse(readFileSync(here + '../contracts/out/SeaDrop.sol/SeaDrop.json', 'utf8')), at = (await done(await send.sendTransaction({ account: owner, data: drop.bytecode.object }))).contractAddress; await rpc('anvil_setCode', [SEADROP, await read.getCode({ address: at })]); await rpc('anvil_setStorageAt', [SEADROP, '0x0', await read.getStorageAt({ address: at, slot: '0x0' })]) } // its reentrancy lock starts at 1
 
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1280, height: 1000 } }); let who = owner, n = 0
   tabs.push(page); page.setDefaultTimeout(60_000); page.on('pageerror', e => console.log('page error', String(e).slice(0, 400))); page.on('dialog', d => d.accept())
