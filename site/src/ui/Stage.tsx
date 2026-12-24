@@ -1,0 +1,39 @@
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Building } from '../works/building'
+import { ROOMS } from '../works/rooms'
+
+const Ctx = createContext<Building | null>(null)
+export const useBuilding = () => useContext(Ctx)
+const phone = () => matchMedia('(max-width: 859px)').matches
+
+/** Keeps the one canvas alive behind the page and hands it to everybody who wants to flip a switch. */
+export function Stage({ children, alarm, onHouse }: { children: ReactNode; alarm: boolean; onHouse: (b: Building | null) => void }) {
+  const box = useRef<HTMLDivElement>(null), [b, setB] = useState<Building | null>(null), [failed, fail] = useState(false)
+  useEffect(() => {
+    const el = box.current!, c = document.createElement('canvas'); let it: Building
+    try { it = new Building(c) } catch { fail(true); return }
+    el.prepend(c); it.onFail = e => { console.warn(e.message); fail(true) }
+    const fit = () => { it.resize(el.clientWidth, el.clientHeight, phone() ? .5 : .355); document.documentElement.style.setProperty('--px', it.scale + 'px') }
+    const seen = new ResizeObserver(fit); seen.observe(el); fit(); it.start(); setB(it); onHouse(it); if (import.meta.env.DEV) Object.assign(window, { b: it })
+    const move = (e: PointerEvent) => { if (e.pointerType === 'touch' && e.type === 'pointerup') { it.pointer.x = -1; return } const r = el.getBoundingClientRect(); it.pointer.x = e.clientX - r.left; it.pointer.y = e.clientY - r.top }, out = () => { it.pointer.x = -1 }
+    addEventListener('pointermove', move); addEventListener('pointerdown', move); addEventListener('pointerup', move); document.documentElement.addEventListener('pointerleave', out)
+    return () => { onHouse(null); seen.disconnect(); it.stop(); c.remove(); removeEventListener('pointermove', move); removeEventListener('pointerdown', move); removeEventListener('pointerup', move); document.documentElement.removeEventListener('pointerleave', out) }
+  }, [])
+  useEffect(() => { if (b) b.alarm = alarm }, [b, alarm])
+  return <Ctx.Provider value={b}><div className="stage" ref={box}>{failed && <img className="cannot" src="/rooms/still.png" alt="" />}</div>{children}</Ctx.Provider>
+}
+
+/** Rides the lift with the scroll: each room section pulls it one floor down as it comes into view. */
+export function useLift(b: Building | null) {
+  const [floor, setFloor] = useState(0), bar = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!b) return
+    const ride = () => {
+      const hold = phone() ? b.h * b.scale : 0, vh = innerHeight; let l = 0
+      document.querySelectorAll<HTMLElement>('.room').forEach((s, i) => { if (i) l += Math.min(1, Math.max(0, (vh - s.getBoundingClientRect().top) / (vh - hold))) })
+      b.lift = Math.min(l, ROOMS.length - 1); setFloor(Math.round(l)); if (bar.current) bar.current.style.translate = `0 ${l * 100}%`
+    }
+    ride(); addEventListener('scroll', ride, { passive: true }); addEventListener('resize', ride); return () => { removeEventListener('scroll', ride); removeEventListener('resize', ride) }
+  }, [b])
+  return { floor, bar }
+}
