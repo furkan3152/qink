@@ -28,7 +28,7 @@ p { text-wrap: pretty; } :focus-visible { outline: var(--px) solid var(--chalk);
 .name { display: block; width: 164px; height: 68px; background: url(/name/yellow.png) 0 0 / 100% 200%; image-rendering: pixelated; animation: blink 6.5s infinite; } .alarm .name { background-image: url(/name/red.png); } .mark:hover .name { animation-duration: .9s; }
 @keyframes blink { 0%, 95% { background-position: 0 0; } 95.01%, 97.5% { background-position: 0 100%; } 97.51%, 100% { background-position: 0 0; } }
 .bar nav { display: flex; gap: 4px; align-items: center; }
-.bar nav a, .bar nav button { padding: 9px 13px; border: 0; background: none; color: var(--chalk); font-weight: 650; text-decoration: none; cursor: pointer; text-shadow: 0 0 8px var(--ink), 0 0 2px var(--ink); }
+.bar nav a, .bar nav button { padding: 9px 13px; border: 0; background: none; color: var(--chalk); font-weight: 650; text-decoration: none; cursor: pointer; text-shadow: 2px 0 var(--ink), -2px 0 var(--ink), 0 2px var(--ink), 0 -2px var(--ink), 0 0 12px var(--ink); }
 .bar nav a:hover, .bar nav button:hover { color: var(--paper); text-shadow: none; background: var(--ink); }
 .bar nav [aria-current] { color: var(--paper); }
 
@@ -136,7 +136,7 @@ p { text-wrap: pretty; } :focus-visible { outline: var(--px) solid var(--chalk);
   body { font-size: 1.125rem; }
   .stage { position: sticky; inset: 0 auto auto; height: var(--view); z-index: 3; }
   .lift { display: none; } .bar { padding: 14px 14px; } .mark { margin: -4px 0 -8px -4px; } .name { width: 107px; height: 44px; background-image: url(/name/yellow-small.png); } .alarm .name { background-image: url(/name/red-small.png); } .bar nav a, .bar nav button { padding: 7px 8px; font-size: 1.0625rem; white-space: nowrap; } .bar nav .hear { position: absolute; right: 14px; top: 58px; }
-  .room, .room:last-of-type { height: auto; } .room > div { position: static; height: auto; min-height: calc(100svh - var(--view)); padding: 0; align-items: stretch; margin-bottom: 26svh; } .room:last-of-type > div { margin-bottom: 0; }
+  .room, .room:last-of-type { height: auto; scroll-margin-top: var(--view); } .room > div { position: static; height: auto; min-height: calc(100svh - var(--view)); padding: 0; align-items: stretch; margin-bottom: 26svh; } .room:last-of-type > div { margin-bottom: 0; }
   .deep .sheet h1, .deep .sheet h2 { font-size: 16vw; margin-bottom: 8px; } .deep .room { min-height: 0; } .deep .room > div { margin-bottom: 0; min-height: calc(100svh - var(--view)); }
   .wall, .hang, .strip { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 0 0 60px; } .wall aside { position: static; max-height: none; } .wall section { padding: 0 14px; } .wall .sheet { padding: 24px 20px; } .wall .sheet h1 { font-size: 20vw; }
   .prints, .prints.pairs { grid-template-columns: 1fr 1fr; gap: 14px 10px; } .prints.pairs { column-gap: 0; } .prints a, .prints img { width: 100%; height: auto; } .prints.pairs li:nth-child(even) { margin-right: 0; }

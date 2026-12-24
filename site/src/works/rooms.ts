@@ -14,7 +14,7 @@ export const ROOMS: Room[] = [
     },
   },
   {
-    id: 'press', lights: ['lamp', 'moon', 'glow', 'amb'], mix: { lamp: 1, moon: 1, glow: 1, amb: 1 }, exposure: 1.6, focus: [282, 150], rain: 1, slots: 8,
+    id: 'press', lights: ['lamp', 'moon', 'glow', 'amb'], mix: { lamp: 1, moon: 1, glow: 1, amb: 1 }, exposure: 1.6, focus: [282, 92], rain: 1, slots: 8,
     rig: {
       key: [{ light: 'lamp', from: [.55, .95, .45], color: 'ffae52', power: 1.6 }], fill: '42326f',
       rim: [{ light: 'moon', from: [-.85, .55, -.6], color: '8fa6ff', power: 2.2 }, { light: 'glow', from: [.2, -.7, .3], color: 'ffb01f', power: .8 }],
