@@ -1,0 +1,12 @@
+{
+  "name": "qink-contracts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "forge build --sizes",
+    "test": "forge test"
+  },
+  "devDependencies": {
+    "@noble/post-quantum": "0.8.0"
+  }
+}

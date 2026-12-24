@@ -1,0 +1,6 @@
+ERC721A/=lib/ERC721A/contracts/
+forge-std/=lib/forge-std/src/
+openzeppelin-contracts/=lib/openzeppelin-contracts/contracts/
+seadrop/=lib/seadrop/src/
+solmate/=lib/solmate/src/
+utility-contracts/=lib/utility-contracts/src/

@@ -1,0 +1,27 @@
+[profile.default]
+src = 'src'
+test = 'test'
+script = 'script'
+out = 'out'
+libs = ['lib']
+solc_version = '0.8.38'
+evm_version = 'cancun'
+via_ir = true
+optimizer = true
+optimizer_runs = 1_000
+bytecode_hash = 'none'
+fs_permissions = [{ access = 'read', path = './test/data' }, { access = 'read-write', path = './deployments' }]
+ignored_error_codes = ['init-code-size']
+ignored_warnings_from = ['lib', 'script']
+ffi = true # tests sign with a real key through test/seal.mjs
+gas_limit = 30_000_000_000
+
+[profile.default.fuzz]
+runs = 64
+
+[rpc_endpoints]
+ink = '${INK_RPC_URL}'
+ink_sepolia = '${INK_SEPOLIA_RPC_URL}'
+
+[fmt]
+line_length = 120
