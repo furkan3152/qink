@@ -2,7 +2,8 @@
 uniform sampler2D tG0,tG1,tG2,tG3,tG4,tData,tNormal,tAlbedo,tUV,tActC,tActN,tP; uniform highp usampler2D tL; uniform highp sampler2DArray tSlots;
 uniform vec3 uW0,uW1,uW2,uW3,uW4; uniform vec2 uOrg,uCurP; uniform vec4 uCam3[3]; uniform float uLens,uExp,uTime,uSlotsOn,uRain; uniform vec4 uCur; uniform vec3 uCurC;
 uniform vec4 uAct[2]; // sdf units to room units per actor, box split in x
-uniform vec4 uWh[12]; uniform vec3 uWhC; uniform float uHover; uniform vec3 uBird;
+uniform vec4 uWh[12]; uniform vec3 uWhC; uniform vec4 uSp[24]; uniform float uSpK[24]; uniform int uSpN; // sparks: head and tail, and how hot they still are
+uniform vec3 uGlare; // room pixel and strength of the light where the hammer lands uniform float uHover; uniform vec3 uBird;
 out vec4 o;
 const ivec2 SZ=ivec2(640,300);
 int bayer(ivec2 p){int v=0;for(int i=0;i<3;i++){int x=(p.x>>i)&1,y=(p.y>>i)&1;v|=((x^y)<<(5-2*i))|(y<<(4-2*i));}return v;}
@@ -34,6 +35,8 @@ void main(){
   if(uCur.w>0.&&!act){vec3 n=texelFetch(tNormal,T(p),0).rgb*2.-1.,al=pow(texelFetch(tAlbedo,T(p),0).rgb,vec3(2.2)),l=uCur.xyz-pos;float r2=dot(l,l);c+=al*uCurC*uCur.w*max(dot(n,l)/sqrt(r2),0.)/(r2+.12);}
   c*=ol;
   if(uWhC.x+uWhC.y+uWhC.z>0.)for(int i=0;i<12;i++){vec4 w=uWh[i];if(w.x==w.z)continue;vec2 f=vec2(p)+.5,pa=f-w.xy,ba=w.zw-w.xy;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);vec2 g=pa-ba*h;g.y+=h*h*1.2;if(length(g)<.55)c=mix(c,uWhC*(1.-.5*h),.7);}
+  if(uGlare.z>0.){float r=length((vec2(p)+.5-uGlare.xy)*vec2(1.,1.25));c+=vec3(2.6,1.1,.22)*uGlare.z*exp(-r*r/120.)+vec3(.55,.17,.03)*uGlare.z*exp(-r/26.);}
+  for(int i=0;i<uSpN;i++){vec4 w=uSp[i];vec2 pa=vec2(p)+.5-w.xy,ba=w.zw-w.xy;float h=clamp(dot(pa,ba)/max(dot(ba,ba),.01),0.,1.);if(length(pa-ba*h)<.62)c=mix(c,mix(vec3(6.,1.1,.12),vec3(9.,6.,2.4),uSpK[i])*(1.-.65*h)*(.25+uSpK[i]),.92);}
   c*=1.-.35*smoothstep(.55,1.05,length((vec2(p)/vec2(SZ)-.5)*vec2(1.5,1.7)));
   c=tone(c);ivec3 l=ivec3(clamp(c,0.,1.)*31.+.5);uvec4 L=texelFetch(tL,ivec2(l.r+l.g*32,l.b),0);
   float th=(float(bayer(p&7))+.5)/64.;uint ix=float(L.z)/255.>th?L.y:L.x;o=vec4(texelFetch(tP,ivec2(int(ix),0),0).rgb,1);

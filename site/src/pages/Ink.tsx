@@ -39,7 +39,7 @@ export function Ink() {
             <li><b>Your words wake it.</b> The vault does nothing without a signature from them. While it sleeps, OpenSea’s own permission to move cats does not reach it.</li>
           </ol>
           <p>The vault takes whatever else you send to its address on Ink: ETH, tokens, other NFTs. You can add your wallet as a second lock, change the key, or name an heir whose words start working after a silence you choose.</p>
-          <div className="do"><a className="btn wide" {...to('/vault')}>{DOORS.vaults ? 'Open a vault' : 'Try the practice door'}</a></div>
+          <div className="do"><a className="btn wide" {...to('/vault')}>{DOORS.vaults ? 'Open a vault' : 'Watch it being built'}</a></div>
         </section>
         <section className="sheet"><h2>What holds, what does not</h2>
           <table><tbody>
@@ -62,7 +62,7 @@ export function Ink() {
         <section className="sheet"><h2>Which cat you get</h2>
           <p>All {CATS.toLocaleString('en')} prints are finished and <a {...to('/cats')}>on show</a>. The folder they are in is fixed before anybody can know the order. When the mint is over the contract names a block that does not exist yet, and its hash turns the whole row by some number of places. Your cat is wet until then. After that nobody can change it.</p>
         </section>
-        {!DOORS.vaults && <section className="sheet"><h2>What is open today</h2><Doors /><p style={{ marginTop: 18 }}>Mint comes first, then the drying, then the vaults. We will say when on X, and this list changes on the same day.</p></section>}
+        {!DOORS.vaults && <section className="sheet"><h2>What is open</h2><Doors /><p style={{ marginTop: 18 }}>Mint comes first, then the drying, then the vaults. We will say when on X, and this list changes on the same day.</p></section>}
         <section className="sheet"><h2>Read it yourself</h2>
           <dl><Address name="Cats" at={LIVE.cats} /><Address name="Vaults" at={LIVE.vaults} /><Address name="Signature check" at={LIVE.seal} /><Address name="Canary" at={LIVE.canary} /></dl>
           <p style={{ marginTop: 16 }}>There is no owner who can open, stop or upgrade a vault. The collection has an owner, for the mint page and the royalties. <a href={LINKS.source} target="_blank" rel="noreferrer">All of the code is public</a>.</p>

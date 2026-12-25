@@ -9,10 +9,10 @@ const SHOTS = [
   { file: 'header-2.png', dir: 'header', id: 'wall_header', w: 750, h: 250, k: 2, cats: [1473, 640, 2466, 910, 2074, 1110, 389, 1810, 696, 2446, 3144, 547], look: [-.55, -.25], room: lamp('wall_header', { rig: { key: [{ light: 'lamp', from: [.5, .8, .5], color: 'ffb85a', power: 1.6 }], fill: '42326f', rim: [{ light: 'moon', from: [-.9, .4, -.45], color: '8fa6ff', power: 1.6 }, { light: 'old', from: [.9, .2, -.4], color: 'ff4f9a', power: 1.6 }] } }) },
   { file: 'article-cover.png', dir: 'cover', id: 'wall_cover', w: 750, h: 300, k: 2, cats: [1110, 1473, 389, 910, 2466, 640, 2074, 1810], look: [-.75, .05], room: lamp('wall_cover') },
 ].filter(s => !only || s.file.includes(only))
-// The posters for posts. One thing on each: a few big words, one line, one print.
+// The posters for posts. One thing on each: a few big words, one line, one print. Number 6 is a room and comes from pictures.mjs.
 const POSTS = [
   { file: 'post-1-name', title: 'FheCat is now Q!NK', line: 'We kept the cats and changed the lock.', foot: '3,333 cats made of ink, on Ink', picture: '/cats/awake/402.png' },
-  { file: 'post-2-vault', title: 'One cat opens one vault', line: 'It listens to 24 words, not to your wallet.', foot: 'The practice door is open', picture: '/cats/asleep/389.png' },
+  { file: 'post-2-vault', title: 'One cat opens one vault', line: 'It listens to 24 words, not to your wallet.', foot: 'The vault is being built', picture: '/cats/asleep/389.png' },
   { file: 'post-3-twin', title: 'Everybody has a twin. Not me.', line: '1,666 pairs came off the press. Then this one.', foot: 'Print 1110 of 3,333', picture: '/cats/awake/1110.png' },
   { file: 'post-4-canary', title: 'If it stops singing', line: 'all 3,333 pictures turn red, for good.', foot: 'It means wallet signatures are broken', picture: '/cats/alarm/389.png', red: true },
   { file: 'post-5-wet', title: 'Not dry yet', line: 'No mint date. No mint link either.', foot: 'If somebody sends you one, it is not ours', picture: '/cats/wet.png' },

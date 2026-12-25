@@ -20,7 +20,7 @@ curled over (**?**) when it is not. A cat that has not been revealed is a puddle
 | 4 | Poster room | The old FheCat poster is still on the wall and the new one is pasted over it. What Q!NK is, where it came from, what is open. |
 | 3 | Press room | The night press prints the portraits. The collection hangs to dry. |
 | 2 | Canary room | A yellow canary guards an old kind of lock. If it stops singing, the old ink can be copied. |
-| 1 | Cellar | The vault. Doors that open only for the new ink. |
+| 1 | Cellar | The vault. Doors that open only for the new ink. Until they open it is a building site, and the cat is the builder. |
 
 A freight lift joins them. Scrolling is riding it.
 
@@ -38,7 +38,7 @@ A freight lift joins them. Scrolling is riding it.
 
 ## Words
 
-Use: ink, press, plate, print, lift, vault, key, canary, wet, dry.
+Use: ink, press, plate, print, lift, vault, key, canary, wet, dry. What is not ready is *being built*. No percentages and no dates that nobody has set.
 Do not use: "quantum ink", Schrödinger, boxes, superposition, lattice crowns, "unhackable", "quantum proof". Say *post-quantum* once, where it is
 explained, and say plainly what is not protected: Ink itself, its bridge, OpenSea and the wallet that pays the gas still sign with the old ink.
 The contracts have had no outside audit until somebody actually does one.

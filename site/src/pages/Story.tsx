@@ -47,14 +47,15 @@ export function Story() {
             <li><b>The cat sleeps inside.</b> Its picture changes, so everybody can see that it is guarding something.</li>
             <li><b>A canary watches the old lock.</b> If wallet signatures are ever broken, it stops singing, and all 3,333 pictures change for good.</li>
           </ol>
-          <div className="do"><a className="btn wide" {...to('/vault')}>{DOORS.vaults ? 'Open a vault' : 'Try the practice vault'}</a><a className="btn line" {...to('/ink')}>How it holds</a></div>
+          <div className="do"><a className="btn wide" {...to('/vault')}>{DOORS.vaults ? 'Open a vault' : 'Watch it being built'}</a><a className="btn line" {...to('/ink')}>How it holds</a></div>
         </section>
         <section className="sheet"><h2>Where we are</h2>
           <Doors />
           <p style={{ marginTop: 18 }}>The contracts are written and tested, and we have played a whole mint through on a copy of Ink. They are not on the real chain yet, and nobody outside has audited them.</p>
         </section>
         <section className="sheet"><h2>If you were on the FheCat waitlist</h2>
-          <p>You do not have to do anything. We have not decided yet what the old list means here. When we have, it will be on X first.</p>
+          <p>It does not carry over, and neither do the cats from the test. Q!NK starts from zero. We would rather tell you now than let you sit in front of another door.</p>
+          <p>{DOORS.list ? <>There is a new list, and it is open. <a {...to('/list')}>Put your name on it</a>.</> : <>There will be <a {...to('/list')}>a new list</a>. It is not open yet. When it opens, we will say so on X the same day.</>}</p>
           <p>There is no mint link yet. If somebody sends you one, it is not ours. We never write to you first, and we never ask for your 24 words.</p>
         </section>
       </div>

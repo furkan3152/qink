@@ -69,13 +69,13 @@ Sitenin ana sayfası beş katlı bir bina. Sayfayı kaydırınca yük asansörü
 | 4 | **Afiş odası** (Poster room) | Eski FheCat afişi hâlâ duvarda, üstüne yeni Q!NK afişi yapıştırılmış. Projenin ne olduğu, nereden geldiği ve bugün neyin açık olduğu burada yazıyor |
 | 3 | **Baskı odası** (Press room) | Gece baskı makinesi portreleri basıyor, koleksiyon ipte kuruyor |
 | 2 | **Kanarya odası** (Canary room) | Sarı bir kanarya eski tip bir kilidi bekliyor. Susarsa eski mürekkep kopyalanabiliyor demektir |
-| 1 | **Mahzen** (Cellar) | Kasa burada. Kapısı yalnızca yeni mürekkebe açılıyor |
+| 1 | **Mahzen** (Cellar) | Kasa burada. Kapısı yalnızca yeni mürekkebe açılıyor. Kasalar açılana kadar burası bir şantiye: kedi baretini takmış, kasanın halkasını parça parça kendisi dövüyor |
 
 | | |
 |---|---|
 | ![Çatı katı](../brand/room-attic.png) | ![Afiş odası](../brand/room-wall.png) |
 | ![Baskı odası](../brand/room-press.png) | ![Kanarya odası](../brand/room-canary.png) |
-| ![Mahzen](../brand/room-cellar.png) | ![Kapısı açık kasa](../site/public/share.png) |
+| ![Şantiye](../brand/room-works.png) | ![Mahzen, iş bitince](../brand/room-cellar.png) |
 
 ## Kediler
 
@@ -191,7 +191,7 @@ Yalnız anahtarın sahibi. Kasada yönetici, durdurma düğmesi ya da sonradan d
 
 ### Deneme kasası
 
-Sitede **Try it without a cat** ile kasayı sahte bir kediyle deneyebilirsin. Zincire hiçbir şey yazılmaz, para harcanmaz. Kelimeler ve imzalar ise gerçektir.
+Kasayı sahte bir kediyle deneme bölümü hazır ama şu an kapalı. Açılınca zincire hiçbir şey yazmaz, para harcamaz. Kelimeler ve imzalar ise gerçektir.
 
 ## Kanarya
 
@@ -229,10 +229,11 @@ Denetim yapılana kadar kasayı bir kedi ve cep harçlığı için düşün.
 
 | Sayfa | Ne var |
 |---|---|
-| **Ana sayfa** `/` | Beş katlı bina. Kedi canlı: farene bakıyor, gözünü kırpıyor. Mahzene inince kasa kapısı açılıyor |
+| **Ana sayfa** `/` | Beş katlı bina. Kedi canlı: farene bakıyor, gözünü kırpıyor. Mahzene inince onu kasayı inşa ederken buluyorsun |
 | **Kediler** `/cats` | 3.333 kedinin hepsi. İsimle, numarayla ya da özellikle arama, ikizleri yan yana görme, rastgele kedi |
 | **Tek kedi** `/cats/389` | Büyük portre, üç hali, özellikleri ve kaç kedide bulunduğu, ikizi. Bir tuşla o kedinin afişi iniyor. Link paylaşılınca o kedinin resmi çıkar |
-| **Kasa** `/vault` | Gerçek kasa ve deneme kasası |
+| **Kasa** `/vault` | Şimdilik şantiye. "Lend a paw" düğmesine her basışta kedi çekici bir kez indiriyor, üç vuruşta halkaya bir parça ekleniyor. Kasalar açılınca gerçek kasa ekranı |
+| **Liste** `/list` | Mint listesi. Açılana kadar boş bir kâğıt, ilk sırayı kedi patisiyle imzalamış |
 | **Nasıl dayanıyor** `/ink` | Tekniğin sade anlatımı. Burada iki mürekkebi karıştırıp ayırmayı deneyebilirsin |
 | **Hikâye** `/fhecat` | FheCat'ten Q!NK'e geçiş. Kaydırdıkça eski kedinin üstüne yenisi basılıyor |
 | **Yayın masası** `/desk` | Kontratları tarayıcı cüzdanıyla kurma ekranı. Türkçe, koleksiyon sahibi için |
@@ -241,7 +242,7 @@ Denetim yapılana kadar kasayı bir kedi ve cep harçlığı için düşün.
 - Telefonda ve bilgisayarda çalışır.
 - Kanarya odasında "What if it stops?" düğmesi alarm halini önceden gösterir.
 - Yayına kadar arama motorlarına kapalı.
-- Mint, gerçek kasalar ve kanarya şu an kapalı. Galeri ve deneme kasası açık. Her kapı `site/src/doors.ts` dosyasından ayrı ayrı açılıyor.
+- Açık olanlar bilgi kısımları: ana sayfa, kediler, nasıl dayanıyor, hikâye. Mint, liste, kasalar, kanarya ve deneme kasası kapalı. Her kapı `site/src/doors.ts` dosyasından ayrı ayrı açılıyor.
 
 ## Kontratlar
 
@@ -263,8 +264,9 @@ Bir kasanın adresi yalnızca ilk anahtarına bağlıdır. Bu yüzden kasa kurul
 
 - **Kediler:** Her kedi matematikle tanımlanan üç boyutlu bir şekil olarak kodla çiziliyor. Sonra 160 × 160 piksele ve 66 renklik ortak palete indiriliyor. Sitedeki canlı kedi ile NFT'lerdeki kedi aynı çizimden çıkıyor.
 - **IPFS sürümü:** Piksel yapısı bozulmadan 3.040 × 3.040 boyutuna büyütülüyor.
-- **Odalar:** Beş oda Blender'da modellendi. Her odanın ışıkları ayrı ayrı alındı, site bunları canlı olarak birleştiriyor. Neon bu yüzden titreyebiliyor, alarm bu yüzden odayı kızartabiliyor.
+- **Odalar:** Odalar Blender'da modellendi. Her odanın ışıkları ayrı ayrı alındı, site bunları canlı olarak birleştiriyor. Neon bu yüzden titreyebiliyor, alarm bu yüzden odayı kızartabiliyor.
 - **Kasa kapısı:** 11 ayrı konumda çizildi. Açılırken ışığı duvarlara ve yerdeki birikintiye vuruyor.
+- **Şantiye:** Kasanın halkası 10 parça ve her aşaması ayrı çizildi. Yeni takılan parça kor halinde, sonra soğuyor. Kedi, çekiç ve kıvılcımlar canlı.
 - **Seçim:** Kedilerin özellikleri tek bir cümleden üretilen rastgele sayılarla belirlendi: *"Mixing two inks is easy. Unmixing them is not."* Aynı cümle her zaman aynı 3.333 kediyi verir. Birbirine uymayan parçalar yan yana gelmez.
 - **Logo:** Eski afişlerdeki kalın baskı harflerinden yola çıkıldı. **!**, **N** ve **K** için Sorkin Type'ın Gravitas One yazı tipi (SIL Open Font License) temel alındı.
 

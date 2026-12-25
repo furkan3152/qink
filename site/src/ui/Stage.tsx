@@ -15,12 +15,17 @@ export function Stage({ children, alarm, onHouse }: { children: ReactNode; alarm
     el.prepend(c); it.onFail = e => { console.warn(e.message); fail(true) }
     const fit = () => { it.resize(el.clientWidth, el.clientHeight, phone() ? .5 : .355); document.documentElement.style.setProperty('--px', it.scale + 'px') }
     const seen = new ResizeObserver(fit); seen.observe(el); fit(); it.start(); setB(it); onHouse(it); if (import.meta.env.DEV) Object.assign(window, { b: it })
-    const move = (e: PointerEvent) => { if (e.pointerType === 'touch' && e.type === 'pointerup') { it.pointer.x = -1; return } const r = el.getBoundingClientRect(); it.pointer.x = e.clientX - r.left; it.pointer.y = e.clientY - r.top }, out = () => { it.pointer.x = -1 }
-    addEventListener('pointermove', move); addEventListener('pointerdown', move); addEventListener('pointerup', move); document.documentElement.addEventListener('pointerleave', out)
-    return () => { onHouse(null); seen.disconnect(); it.stop(); c.remove(); removeEventListener('pointermove', move); removeEventListener('pointerdown', move); removeEventListener('pointerup', move); document.documentElement.removeEventListener('pointerleave', out) }
+    const move = (e: PointerEvent) => { if (e.pointerType === 'touch' && e.type === 'pointerup') { it.pointer.x = -1; return } const r = el.getBoundingClientRect(); it.pointer.x = e.clientX - r.left; it.pointer.y = e.clientY - r.top }, out = () => { it.pointer.x = -1 }, knock = (e: PointerEvent) => { if (e.target instanceof Element && !e.target.closest('.sheet, .bar, .lift')) it.knock() }
+    addEventListener('pointermove', move); addEventListener('pointerdown', move); addEventListener('pointerdown', knock); addEventListener('pointerup', move); document.documentElement.addEventListener('pointerleave', out)
+    return () => { onHouse(null); seen.disconnect(); it.stop(); c.remove(); removeEventListener('pointermove', move); removeEventListener('pointerdown', move); removeEventListener('pointerdown', knock); removeEventListener('pointerup', move); document.documentElement.removeEventListener('pointerleave', out) }
   }, [])
   useEffect(() => { if (b) b.alarm = alarm }, [b, alarm])
   return <Ctx.Provider value={b}><div className="stage" ref={box}>{failed && <img className="cannot" src="/rooms/still.png" alt="" />}</div>{children}</Ctx.Provider>
+}
+
+/** Rides the lift to one floor and stays there. */
+export function useFloor(b: Building | null, goal: number) {
+  useEffect(() => { if (!b) return; const from = b.lift, t0 = performance.now(); let raf = 0; const ride = (t: number) => { const k = Math.min(1, (t - t0) / 1600), e = k * k * (3 - 2 * k); b.lift = from + (goal - from) * e; if (k < 1) raf = requestAnimationFrame(ride) }; if (b.quiet) b.lift = goal; else raf = requestAnimationFrame(ride); return () => cancelAnimationFrame(raf) }, [b, goal])
 }
 
 /** Rides the lift with the scroll: each room section pulls it one floor down as it comes into view. */

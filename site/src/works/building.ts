@@ -1,10 +1,11 @@
 import { whiskersIn } from './whiskers'
-import { BARE, type GL, type Program, paletteTextures, picture, program, sampler, set, settle, source, texture } from './gl'
+import { BARE, parts, type GL, type Program, paletteTextures, picture, program, sampler, set, settle, source, texture } from './gl'
 import { COATS, L, PUPILS } from '../../../art/lib/look.js'
 import { FLOOR_H, ROOM_H, ROOM_W, ROOMS, type Room, type Vec3 } from './rooms'
 import { Mind } from './mind'
+import { Smith } from './smith'
 
-type Meta = { lights: Record<string, number>; cam: number[]; lens: number; slots: number; cat?: number[]; bird?: number[]; cushion?: number[] }
+type Meta = { lights: Record<string, number>; cam: number[]; lens: number; slots: number; cat?: number[]; bird?: number[]; cushion?: number[]; anvil?: number[] }
 type View = { tex: Record<string, WebGLTexture>; lights: WebGLTexture[] }
 type Loaded = View & { room: Room; meta: Meta; doors: (View | undefined)[]; slots?: WebGLTexture; slotsOn: number; hung?: number }
 type Pose = { cam: Float32Array; at: Vec3; ball: number[]; scale: number; box: [number, number, number, number] }
@@ -27,7 +28,7 @@ export class Building {
   coat = 'Ink'
   onReady?: () => void
   onFail: (e: Error) => void = e => console.error(e.message.slice(0, 1200))
-  private rooms: (Loaded | undefined)[] = []; private asked = new Set<number>(); private progs!: { cat: Program; bird: Program; room: Program; floor: Program }
+  private rooms: (Loaded | undefined)[] = []; private asked = new Set<number>(); private progs!: { cat: Program; bird: Program; room: Program; floor: Program; smith?: Program }
   private fb!: WebGLFramebuffer; private act: WebGLTexture[] = []; private lut!: WebGLTexture; private pal!: WebGLTexture; private blank!: WebGLTexture; private blankSlots!: WebGLTexture
   private born = 0; private raf = 0; private last = 0; private started = false; private slow = 0; private red = 0; private song = 0; private rest = 1.5; private dawn = 0
   /** True when the visitor asked for less motion. */
@@ -36,6 +37,8 @@ export class Building {
   door = 0; doorTo = 0
   /** Set when the canary has stopped, or when somebody wants to see what that looks like. */
   alarm = false
+  /** Builds the vault in the room called `works`. */
+  smith = new Smith(ROOMS.find(r => r.id === 'works')?.door?.length ?? 0)
   /** Called when the bird starts a phrase. */
   onSong?: () => void
 
@@ -52,8 +55,9 @@ export class Building {
     const p = paletteTextures(gl); this.lut = p.lut; this.pal = p.pal
     this.progs = {
       room: program(gl, source('room').replace('ivec2(640,300)', `ivec2(${ROOM_W},${ROOM_H})`)), floor: program(gl, source('floor')),
-      cat: program(gl, settle(source('actor', BARE), { uHat: 0, uNeck: 0, uFace: 0, uMouth: 0, uPose: 1, uCoat: COATS[this.coat as 'Ink'].uCoat })),
+      cat: program(gl, settle(source('actor', BARE), { uHat: 0, uNeck: 0, uFace: 0, uMouth: 0, uPose: 1, uJob: 0, uCoat: COATS[this.coat as 'Ink'].uCoat })),
       bird: program(gl, source('bird')),
+      ...(ROOMS.some(r => r.id === 'works') ? { smith: program(gl, settle(source('actor', { props: parts.works }), { uHat: 8, uNeck: 0, uFace: 0, uMouth: 0, uPose: 1, uJob: 1, uCoat: COATS[this.coat as 'Ink'].uCoat })) } : {}),
     }
     this.act = [0, 1].map(() => { const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, ROOM_W, ROOM_H, 0, gl.RGBA, gl.FLOAT, null); sampler(gl); return t })
     this.fb = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); this.act.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.bindFramebuffer(gl.FRAMEBUFFER, null)
@@ -77,8 +81,8 @@ export class Building {
       const names = [...room.lights.map(l => '-' + l), '-data', '-normal', '-albedo', ...(meta.slots ? ['-uv'] : [])], k = room.lights.length
       const view = async (at: string): Promise<View> => { const t = (await Promise.all(names.map(n => picture(`${at}${n}.webp`)))).map(p => texture(gl, p)); return { lights: t.slice(0, k), tex: { data: t[k], normal: t[k + 1], albedo: t[k + 2], uv: t[k + 3] } } }
       const r: Loaded = { room, meta, ...await view(at), doors: [], slotsOn: 0 }; this.rooms[i] = r
-      // the widest first, so that there is something to show if the door has to open early
-      for (const n of room.door?.map((_, n) => n).sort((a, b) => (b === room.door!.length - 1 ? 1 : 0) - (a === room.door!.length - 1 ? 1 : 0)) ?? []) r.doors[n] = await view(this.base + room.door![n])
+      // the widest first, so that there is something to show if the door has to open early. The ring goes up in order
+      for (const n of room.door?.map((_, n) => n).sort((a, b) => (room.id === 'works' ? 0 : (b === room.door!.length - 1 ? 1 : 0) - (a === room.door!.length - 1 ? 1 : 0))) ?? []) r.doors[n] = await view(this.base + room.door![n])
     } catch (e) { this.asked.delete(i); console.warn(e) }
   }
   /** Hangs pictures on the lines of a room. */
@@ -142,7 +146,8 @@ export class Building {
       if (name === 'amb') k = .15 + .85 * smooth(1.5, 2, now)
     }
     if (!this.quiet) { const s = t / 1000; if (name === 'lamp') k *= .97 + .03 * Math.sin(s * 9.1) * Math.sin(s * 3.7); if (name === 'old') k *= Math.sin(s * 1.3) * Math.sin(s * .57 + 2) > .62 ? (Math.sin(s * 31) > -.2 ? .25 : .9) : .94 + .06 * Math.sin(s * 47); if (name === 'neon') k *= (Math.sin(s * 1.7) * Math.sin(s * .43 + 1) > .93 ? .45 : 1) * (.96 + .04 * Math.sin(s * 50)); if (name === 'box' || name === 'glow') k *= .92 + .08 * Math.sin(s * 1.3); }
-    const red = this.red; if (name === 'alarm') return base * red * this.beat(t); if (name === 'dawn') return base * this.dawn * (1 - red); if (name === 'moon') k *= 1 - .5 * red - .6 * this.dawn; else if (red > 0 && name !== 'door') k *= mix(1, (name === 'lamp' ? .75 : .9) * this.beat(t), red)
+    if (name === 'hot') k *= (this.quiet ? .8 : .72 + .08 * Math.sin(t / 1000 * 7.3) * Math.sin(t / 1000 * 2.9)) + .9 * this.smith.flash; if (name === 'door' && r.room.id === 'works') k *= .8 + .5 * this.lit
+    const red = this.red; if (name === 'alarm') return base * red * this.beat(t); if (name === 'dawn') return base * this.dawn * (1 - red); if (name === 'moon') k *= 1 - .5 * red - .6 * this.dawn; else if (red > 0 && name !== 'door' && name !== 'hot') k *= mix(1, (name === 'lamp' ? .75 : .9) * this.beat(t), red)
     return base * k
   }
 
@@ -151,10 +156,15 @@ export class Building {
   private live(dt: number, near: number) {
     const ease = (v: number, to: number, s: number) => (this.quiet ? to : Math.abs(to - v) < .004 ? to : mix(v, to, 1 - Math.exp(-dt * s)))
     this.red = ease(this.red, this.alarm ? 1 : 0, 3); this.door = ease(this.door, this.doorTo, 2.2); this.mind.asleep = this.asleep && ROOMS[near].id === 'cellar'; this.mind.alert = this.alarm; this.side = ease(this.side, this.aside, 1.6); for (const k in { ...this.dim, ...this.mood }) this.dim[k] = ease(this.dim[k] ?? 1, this.mood[k] ?? 1, 2.4)
+    if (ROOMS[near].id === 'works' && this.rooms[near] && this.progs.smith?.ready()) this.smith.tick(dt, this.quiet); this.lit = ease(this.lit, this.smith.all && this.smith.done ? 1 : 0, 1.2)
     const b = this.bird, here = ROOMS[near].id === 'canary'; b.silent = ease(b.silent, this.alarm ? 1 : 0, 2.5)
     if (here && !this.alarm) { this.rest -= dt; if (this.rest < 0) { this.song = this.song > 0 ? 0 : 1; this.rest = this.song ? 2.6 + Math.random() * 1.6 : 2.5 + Math.random() * 3; if (this.song) this.onSong?.() } } else this.song = 0
     b.sing = ease(b.sing, this.song, 7); this.dawn = ease(this.dawn, here && !this.alarm ? this.song : 0, this.song ? 1.5 : .8); b.hop = b.sing * Math.max(0, Math.sin(this.last / 90)) * .5
   }
+  /** Somebody touched the picture. */
+  knock() { if (ROOMS[clamp(Math.round(this.lift), 0, ROOMS.length - 1)].id === 'works') this.smith.knock() }
+  /** The ring is closed and the light behind it comes up. */
+  private lit = 0
   frame(t: number, force = false) {
     if (!force && t - this.last < (this.slow > 1 ? 62 : 31)) return
     const gl = this.gl, pr = this.progs, dt = Math.min(.1, (t - this.last) / 1000); this.last = t
@@ -177,7 +187,7 @@ export class Building {
     const gl = this.gl, p = this.progs.floor; gl.useProgram(p.p); this.bind([['tL', this.lut], ['tP', this.pal]], p); set(gl, p, { uOrg: [ox, oy], uSize: [ROOM_W, FLOOR_H], uTime: t / 1000, uTone: [mix(.62, 1.1, this.red), mix(.5, .22, this.red), mix(.78, .22, this.red)] }); gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   /** The room as it looks with the door where it is now. */
-  private view(r: Loaded): View { const n = Math.round(this.door * (r.room.door?.length ?? 0)); for (let k = n; k > 0; k--) if (r.doors[k - 1]) return r.doors[k - 1]!; return r }
+  private view(r: Loaded): View { const n = r.room.id === 'works' ? this.quiet ? 5 : this.smith.up : Math.round(this.door * (r.room.door?.length ?? 0)); for (let k = n; k > 0; k--) if (r.doors[k - 1]) return r.doors[k - 1]!; return r }
   private drawRoom(r: Loaded, ox: number, oy: number, t: number, here: boolean) {
     const gl = this.gl, { room, meta } = r, seen = this.view(r), lv = Object.fromEntries(room.lights.map(l => [l, this.level(r, l, t)])), time = t / 1000, pr = this.progs
     if (room.id === 'canary' && meta.slots) this.record(r, t)
@@ -189,10 +199,13 @@ export class Building {
     const acts = [0, 0, 0, 0, 0, 0, 0, 0]; let wh = new Float32Array(48)
     const box = (p: Pose) => { const x = clamp(p.box[0], 0, ROOM_W), y = clamp(p.box[1], 0, ROOM_H); gl.scissor(x, y, clamp(p.box[0] + p.box[2], 0, ROOM_W) - x, clamp(p.box[1] + p.box[3], 0, ROOM_H) - y) }
     const catAt = room.id === 'cellar' && meta.cushion && this.asleep ? this.door > .6 || this.quiet ? meta.cushion : undefined : meta.cat
+    const job = room.id === 'works' && meta.anvil && pr.smith?.ready() ? this.smith : null, who = job ? pr.smith! : pr.cat, glare = [0, 0, 0]
     if (catAt) {
-      const foot = -2.95, ps = this.pose(meta, catAt, [.25, -.75, -.1], 2.75, foot), m = this.mind, target = here && this.interest ? this.interest : this.pointer.x >= 0 && here ? this.lookAt(meta, catAt, ox, oy) : null; m.look(target); box(ps); gl.useProgram(pr.cat.p)
-      const head = m.head, v = { ...COATS[this.coat as 'Ink'], ...rig, uHead: head, uLid: m.lids, uGaze: m.gaze, uPupil: m.asleep ? PUPILS.Slit : m.puzzled ? PUPILS.Question : PUPILS.Bang, uIrisL: col('ffd21f', 1.15), uIrisR: col('ffd21f', 1.15), uTail: m.puzzled ? 2 : 1, uTailX: m.tail, uTime: time, uSS: this.slow > 1 ? 1 : 2, uTintA: [0, 0, 0], uTintB: [0, 0, 0] }
-      set(gl, pr.cat, { ...v, uCamM: 0, uCamO: ps.at, uLens: meta.lens, uView: [ROOM_W, ROOM_H], uBall: ps.ball }); gl.uniformMatrix3fv(pr.cat.u.uCamM[0], false, ps.cam); gl.drawArrays(gl.TRIANGLES, 0, 3); acts[0] = ps.scale
+      const foot = -2.95, ps = this.pose(meta, catAt, [.25, -.75, -.1], 2.75, foot), m = this.mind, target = here && job?.busy ? [.72, -.75] as [number, number] : here && this.interest ? this.interest : this.pointer.x >= 0 && here ? this.lookAt(meta, catAt, ox, oy) : null; m.look(target); box(ps); gl.useProgram(who.p)
+      const head = m.head.slice() as typeof m.head, arm = job ? this.reach(meta, catAt, job) : {}, v = { ...COATS[this.coat as 'Ink'], ...rig, uHead: head, uLid: m.lids, uGaze: m.gaze, uPupil: m.asleep ? PUPILS.Slit : m.puzzled ? PUPILS.Question : PUPILS.Bang, uIrisL: col('ffd21f', 1.15), uIrisR: col('ffd21f', 1.15), uTail: m.puzzled ? 2 : 1, uTailX: m.tail, uTime: time, uSS: this.slow > 1 ? 1 : 2, uTintA: [0, 0, 0], uTintB: job ? col('ffd21f', .85) : [0, 0, 0], ...arm, ...this.dress }
+      if (job) { head[1] += .10 * Math.min(1, job.flash) - .05 * (1 - Math.min(1, job.flash)); if (job.flash > .55) v.uLid = [.62, .62, .04, .4] }
+      set(gl, who, { ...v, uCamM: 0, uCamO: ps.at, uLens: meta.lens, uView: [ROOM_W, ROOM_H], uBall: ps.ball }); gl.uniformMatrix3fv(who.u.uCamM[0], false, ps.cam); gl.drawArrays(gl.TRIANGLES, 0, 3); acts[0] = ps.scale
+      if (job) { const at = this.project(meta, catAt, this.iron(meta, catAt), foot); job.spray(at[0], at[1]); glare.splice(0, 3, at[0], at[1], .16 * (lv.hot ?? 0) + (this.quiet ? 0 : .9 * job.flash)) }
       wh = whiskersIn(head, p => this.project(meta, catAt, p, foot))
     }
     if (meta.bird && pr.bird.ready()) {
@@ -203,10 +216,16 @@ export class Building {
     this.bind([...[0, 1, 2, 3, 4].map(i => [`tG${i}`, seen.lights[i] ?? this.blank] as [string, WebGLTexture]), ['tData', seen.tex.data], ['tNormal', seen.tex.normal], ['tAlbedo', seen.tex.albedo], ['tUV', seen.tex.uv ?? this.blank], ['tActC', this.act[0]], ['tActN', this.act[1]], ['tL', this.lut], ['tP', this.pal], ['tSlots', r.slots ?? this.blankSlots, gl.TEXTURE_2D_ARRAY]], pr.room)
     const cam = meta.cam, cur = here && this.pointer.on > .02 ? this.torch(meta, ox, oy) : [0, 0, 0, 0], awake = lv[key.light] ?? 1
     set(gl, pr.room, { ...Object.fromEntries([0, 1, 2, 3, 4].map(i => [`uW${i}`, room.lights[i] ? this.tint(room.lights[i]).map(v => v * lv[room.lights[i]]) : [0, 0, 0]])), uOrg: [ox, oy], uLens: meta.lens, uExp: room.exposure, uTime: this.quiet ? 0 : time, uSlotsOn: r.slotsOn, uRain: this.quiet ? 0 : room.rain, uCur: cur, uCurC: L('ffb050'), uWhC: catAt ? col(key.color, .55 * Math.min(1, awake) + .12) : [0, 0, 0] })
+    const fly = job?.trails(); set(gl, pr.room, { uGlare: glare, uSpN: fly?.n ?? 0 }); if (fly && pr.room.u.uSp) { gl.uniform4fv(pr.room.u.uSp[0], fly.at); gl.uniform1fv(pr.room.u.uSpK[0], fly.k) }
     if (pr.room.u.uCam3) gl.uniform4fv(pr.room.u.uCam3[0], cam); if (pr.room.u.uAct) gl.uniform4fv(pr.room.u.uAct[0], acts); if (pr.room.u.uWh) gl.uniform4fv(pr.room.u.uWh[0], wh)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   asleep = false
+  /** Anything about the cat that a picture wants otherwise: other fur, other cloth, other light. */
+  dress: Record<string, number | number[]> = {}
+  /** The spot on the anvil, as the cat sees it. */
+  private iron(m: Meta, at: number[]): Vec3 { const d = m.anvil!.map((v, i) => (v - at[i]) / at[3]), c = Math.cos(at[4]), s = Math.sin(at[4]); return [c * d[0] + s * d[1], d[2] - 2.95, s * d[0] - c * d[1]] }
+  private reach(m: Meta, at: number[], job: Smith) { return job.arm(this.iron(m, at)) }
   bird = { sing: 0, hop: 0, silent: 0, turn: [0, 0] as [number, number] }
   /** During the alarm every lamp in the house burns red. */
   private tint(name: string): Vec3 { const r = name === 'alarm' || name === 'moon' || name === 'cold' || name === 'door' ? 0 : this.red; // what is behind the door does not care

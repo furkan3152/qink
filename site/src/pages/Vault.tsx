@@ -3,7 +3,7 @@ import { encodeFunctionData, formatEther, getAddress, isAddress, parseEther, typ
 import { LINKS } from '../config'
 import { DOORS } from '../doors'
 import { Portrait } from '../cats/Portrait'
-import { useBuilding } from '../ui/Stage'
+import { useBuilding, useFloor } from '../ui/Stage'
 import { to } from '../ui/route'
 import { CATS_ABI, VAULT } from '../vault/abi'
 import type { Cellar, VaultState } from '../vault/cellar'
@@ -25,7 +25,7 @@ export function Vault() {
   const go = (n: At) => { setBad(''); setSig(null); setAt(n); scrollTo(0, 0) }
 
   // the room follows what happens on the ticket
-  useEffect(() => { if (!b) return; const from = b.lift, goal = ROOMS.length - 1, t0 = performance.now(); let raf = 0; const ride = (t: number) => { const k = Math.min(1, (t - t0) / 1600), e = k * k * (3 - 2 * k); b.lift = from + (goal - from) * e; if (k < 1) raf = requestAnimationFrame(ride) }; if (b.quiet) b.lift = goal; else raf = requestAnimationFrame(ride); return () => cancelAnimationFrame(raf) }, [b])
+  useFloor(b, ROOMS.length - 1)
   const inside = at.on === 'vault' || at.on === 'act', asleep = Boolean(inside && v?.cats.length), ajar = busy ? .55 : inside && !v?.cats.length ? 1 : asleep ? 1 : at.on === 'door' || at.on === 'find' ? 0 : .3
   useEffect(() => { if (b) { b.doorTo = ajar; b.asleep = asleep } }, [b, ajar, asleep])
   useEffect(() => () => { if (b) { b.doorTo = 0; b.asleep = false } }, [b])
@@ -64,11 +64,13 @@ export function Vault() {
     <div className="do"><button className="btn wide" onClick={() => enter(false, { on: 'pick' })} disabled={!!busy}>Bring a cat down</button><button className="btn line" onClick={() => enter(true, { on: 'pick' })}>Try it without a cat</button><button className="btn line" onClick={() => enter(false, { on: 'find' })}>I have a vault</button></div>
     <p className="quiet" style={{ marginTop: 18 }}>No outside audit yet. Start with one cat and nothing else.</p></>
     : <>
-    <h1>Not open yet</h1>
-    <p>The real vaults open after the mint. Until then there is a practice door. It takes the same steps, makes the same 24 words and presses the same signature, and none of it touches a chain.</p>
-    {DOORS.practice && <div className="do"><button className="btn wide" onClick={() => enter(true, { on: 'pick' })}>Try the practice door</button><a className="btn line" {...to('/ink')}>How it holds</a></div>}
+    <h1>Being built</h1>
+    <p>This is where your cat will open its vault. The ring goes up plate by plate, and the door is still leaning against the wall.</p>
+    <div className="do"><button className="btn wide" onClick={() => b?.knock()}>Lend a paw</button><a className="btn line" {...to('/ink')}>How it holds</a></div>
     <hr />
-    <ol className="steps short"><li><b>Bring a cat.</b> One cat opens one vault.</li><li><b>Mix a key.</b> It becomes 24 words on paper.</li><li><b>Let it sleep.</b> The door now listens to your words, not to your wallet.</li></ol></>
+    <p>What you will do here, after the mint:</p>
+    <ol className="steps short"><li><b>Bring a cat.</b> One cat opens one vault.</li><li><b>Mix a key.</b> It becomes 24 words on paper.</li><li><b>Let it sleep.</b> The door listens to your words, not to your wallet.</li></ol>
+    {DOORS.practice && <button className="plain" onClick={() => enter(true, { on: 'pick' })}>Try the practice door</button>}</>
   else if (at.on === 'pick') page = <>
     <h2>Which cat?</h2>
     {cats?.length ? <><p>It keeps its number and stays yours. It just sleeps down here.</p><ul className="pick">{cats.map(c => <li key={c}><button onClick={() => { setCat(c); setPart(0); go({ on: 'stir' }) }}><Portrait cat={c} practice={cellar?.practice} /><b>{c}</b></button></li>)}</ul></> : <p>There is no cat in this wallet. <a href={LINKS.opensea || undefined}>Find one on OpenSea</a> and come back.</p>}</>
@@ -91,7 +93,7 @@ export function Vault() {
   else if (at.on === 'inherit' && v) page = busy ? <><h2>{busy}</h2><Seal sig={sig} /></> : <><h2>Take over</h2><p>The owner has not been here for {Math.round(v.patience / DAY)} days. The heir’s words open the vault now.</p><AskWords label="Take over the vault" onWords={async w => { setBusy('Pressing the seal'); try { const n = await cellar!.read(v.address), s = await sign(w, inheritDigest(cellar!.chain, v.address, n.nonce, NOBODY)); setSig(s); await cellar!.inherit(v.address, NOBODY, s); await show(v.address) } catch (e) { await say(e) } finally { setBusy('') } }} /></>
 
   return (
-    <main className="deep">
+    <main className={at.on === 'door' && !DOORS.vaults ? 'deep site' : 'deep'}>
       <section className="room" id="vault"><div><div className="sheet" aria-busy={!!busy}>
         {cellar?.practice && <p className="stub">Practice. Nothing here is on a chain.</p>}
         {page}

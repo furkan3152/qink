@@ -12,6 +12,8 @@ uniform vec3 uTintA,uTintB; // cloth colours of the token
 uniform float uTime;
 uniform int uPose; // 0 bust, 1 sitting
 uniform float uTailX;
+uniform int uJob; // 0 none, 1 swings a hammer with the leg on the right, 2 only holds that paw up
+uniform vec3 uElb,uPaw; // where that leg bends and where it ends
 
 float M; bool SH; // material of the last map() call, and "shadow ray" flag
 const vec3 HC=vec3(0.,.18,0.);
@@ -44,9 +46,11 @@ float sitShape(vec3 p){ // floor at y=-2.95
   float d=ell(p-vec3(0,-2.02,-.62),vec3(.92,.92,.86));                    // haunches
   d=smin(d,ell(p-vec3(0,-1.32,-.18),vec3(.62,.80,.56)),.34);              // chest
   d=smin(d,ell(a-vec3(.70,-2.40,-.12),vec3(.36,.52,.60)),.14);            // thighs
-  d=smin(d,cap(a,vec3(.27,-1.70,.16),vec3(.23,-2.74,.40),.205,.140),.12); // front legs
-  d=smin(d,ell(a-vec3(.235,-2.83,.54),vec3(.185,.125,.25)),.07);          // paws
+  vec3 b=uJob>0?vec3(-p.x,p.yz):a;
+  d=smin(d,cap(b,vec3(.27,-1.70,.16),vec3(.23,-2.74,.40),.205,.140),.12); // front legs
+  d=smin(d,ell(b-vec3(.235,-2.83,.54),vec3(.185,.125,.25)),.07);          // paws
   d=smin(d,ell(a-vec3(.72,-2.84,.36),vec3(.19,.115,.32)),.08);
+  if(uJob>0){d=smin(d,cap(p,vec3(.34,-1.52,.22),uElb,.235,.165),.12);d=smin(d,cap(p,uElb,uPaw,.165,.15),.05);d=smin(d,length(p-uPaw)-.205,.06);}
   return d;
 }
 float bodyShape(vec3 p){
@@ -59,6 +63,7 @@ float bodyShape(vec3 p){
 float tailShape(vec3 p){ // held up behind: 1 = "!", 2 = "?"
   if(uTail==0)return 9.;
   if(uPose==1){ // tail rises beside the cat and ends in the shape of its name
+    if(uJob>0)p.x=-p.x; // out of the way of the paw
     vec3 q=p-vec3(1.30,-2.0,-1.0);q.x-=uTailX*smoothstep(-.6,2.6,q.y)+.05*sin(uTime*1.1+q.y*1.4)*smoothstep(-.4,2.,q.y);
     float d=cap(q,vec3(-1.0,-.80,.1),vec3(-.12,-.78,0),.17,.15);d=smin(d,cap(q,vec3(-.12,-.78,0),vec3(0,.1,0),.15,.14),.30);
     if(uTail==1)return smin(d,cap(q,vec3(0,.1,0),vec3(.02,2.0,0),.14,.27),.12);

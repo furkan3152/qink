@@ -43,11 +43,11 @@ export function Home({ status, preview, onAlarm }: { status: Status; preview: bo
         <h1>3,333 cats made of ink</h1>
         <p>Each one can open a vault that a stolen wallet key cannot.</p>
         <div className="do">
-          {DOORS.mint ? <a className="btn wide" href={LINKS.opensea}>Mint on OpenSea</a> : <a className="btn wide" href="#wall" onClick={ride('wall')}>What is this?</a>}
+          {DOORS.mint ? <a className="btn wide" href={LINKS.opensea}>Mint on OpenSea</a> : DOORS.list ? <a className="btn wide" {...to('/list')}>Get on the list</a> : <a className="btn wide" href="#wall" onClick={ride('wall')}>What is this?</a>}
           <a className="btn line" {...to('/cats')}>Meet the cats</a>
         </div>
         <hr />
-        <dl>{minted === null || !DOORS.mint ? <><dt>Mint</dt><dd>Not open yet</dd></> : <><dt>Minted</dt><dd>{minted.toLocaleString('en')} of {CATS.toLocaleString('en')}</dd></>}<dt>Chain</dt><dd>Ink</dd></dl>
+        <dl>{minted === null || !DOORS.mint ? <><dt>Mint</dt><dd>Not open yet</dd></> : <><dt>Minted</dt><dd>{minted.toLocaleString('en')} of {CATS.toLocaleString('en')}</dd></>}{!DOORS.mint && !DOORS.list && <><dt><a {...to('/list')}>The list</a></dt><dd>Not open yet</dd></>}<dt>Chain</dt><dd>Ink</dd></dl>
       </Room>
       <section className="room long" id="wall"><div>
         <div className="sheet" data-scene="what">
@@ -84,10 +84,15 @@ export function Home({ status, preview, onAlarm }: { status: Status; preview: bo
         {bounty && <><hr /><dl><dt>Bounty for silencing it</dt><dd>{bounty} ETH</dd></dl></>}
       </Room>
       <Room id="cellar">
-        <h2>One cat opens one vault</h2>
-        <p>Carry a cat down and it falls asleep inside. The door then listens to a new kind of key, made only of hashes. Put anything you like in there with it.</p>
-        <div className="do"><a className="btn wide" {...to('/vault')}>{DOORS.vaults ? 'Open a vault' : 'Try a practice vault'}</a><a className="btn line" {...to('/ink')}>How it holds</a></div>
-        <p className="quiet" style={{ marginTop: 18 }}>{DOORS.vaults ? 'No outside audit yet. You can practise with a pretend cat first.' : 'The real doors open after the mint. No outside audit yet.'}</p>
+        {DOORS.vaults ? <>
+          <h2>One cat opens one vault</h2>
+          <p>Carry a cat down and it falls asleep inside. The door then listens to a new kind of key, made only of hashes. Put anything you like in there with it.</p>
+          <div className="do"><a className="btn wide" {...to('/vault')}>Open a vault</a><a className="btn line" {...to('/ink')}>How it holds</a></div>
+          <p className="quiet" style={{ marginTop: 18 }}>No outside audit yet. You can practise with a pretend cat first.</p></> : <>
+          <h2>The vault is being built</h2>
+          <p>Down here every cat will open one vault. The cat falls asleep inside, and the door listens to a new kind of key, made only of hashes. For now it is all hammering.</p>
+          <div className="do"><button className="btn wide" onClick={() => b?.knock()}>Lend a paw</button><a className="btn line" {...to('/ink')}>How it holds</a></div>
+          <p className="quiet" style={{ marginTop: 18 }}>The vaults open after the mint. No outside audit yet.</p></>}
       </Room>
     </main>
   )

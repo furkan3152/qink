@@ -59,10 +59,13 @@ Kapıları sen açarsın. `site/src/doors.ts` dosyasında ilgili kelimeyi `true`
 | Kelime | Ne açılır | Ne zaman |
 |---|---|---|
 | `cats` | 3.333 kedinin galerisi | Şu an açık |
-| `practice` | Deneme kasası | Şu an açık |
+| `list` | Mint listesi, `/list` sayfası | Liste açılınca. `site/src/config.ts` içindeki `list` adresi boşsa açılmaz |
 | `mint` | Ana sayfadaki mint düğmesi | OpenSea sayfası hazır olunca. `opensea` boşsa açılmaz |
 | `vaults` | Gerçek kasalar | Kediler kuruyunca |
 | `canary` | Kanaryanın ödülü | Kanarya kontratı kurulunca |
+| `practice` | Deneme kasası | Şu an kapalı. İstersen kasalardan önce açabilirsin |
+
+`vaults` kapalıyken en alt katta şantiye var: kedi kasayı inşa ediyor. `vaults` açılınca yerine bitmiş mahzen gelir, ayrıca bir şey yapman gerekmez.
 
 Önizleme şu an Render'da: `https://qink.onrender.com`. Güvenlik kuralları sayfanın içinde de var, o yüzden Render'da da geçerli. Site oradan yayında kalabilir.
 

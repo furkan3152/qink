@@ -14,7 +14,7 @@ Duvarın altında eski FheCat afişi duruyor. Üstünü örttük ama yırtıp at
 | Banner | `brand/x/header.png` | 1500 × 500 |
 | Yedek banner (afiş duvarı) | `brand/x/header-2.png` | 1500 × 500 |
 | Makale kapağı | `brand/x/article-cover.png` | 1500 × 600 |
-| Gönderi afişleri | `brand/x/post-1` ile `post-5` | 1600 × 900 |
+| Gönderi afişleri | `brand/x/post-1` ile `post-6` | 1600 × 900 |
 
 - **Profil resmi** düz sarı üstüne siyah kedi Q. X'in yuvarlak kesimine göre ortalandı, kulak ve kuyruk kenara değmiyor.
 - **Banner'da** yazı yok, isim zaten hemen altında duruyor. Sol altı profil resmi, telefonda üst kenarı saat ve pil örtüyor. Kedi bu yüzden ortanın sağında.
@@ -34,7 +34,7 @@ Yedekler:
 > 1,666 pairs of twins and one cat with nobody. All of them made of ink. All of them can open a vault.
 
 **Konum:** The attic, 5th floor
-**Site:** qink.onrender.com (alan adı alınca değiştir)
+**Site:** şimdilik boş bırak, alan adını alınca eklersin
 
 **@FheCat'i mi değiştirmeli, yeni hesap mı açmalı?** Önerim adı değiştirmek: takipçiler kalır. Değiştirdiğin an **eski @FheCat adını başka bir hesapla hemen al**. Boş kalırsa biri kapıp takipçilerini kandırabilir. Yeni kullanıcı adlarının boş olup olmadığına buradan bakamadım.
 
@@ -44,7 +44,7 @@ Yedekler:
 2. **Sarı normaldir. Kırmızı yalnızca gerçek bir tehlikedir.** Sahte site, sahte mint, güvenlik uyarısı. Kırmızıyı ilgi çekmek için kullanırsak, lazım olduğunda kimse bakmaz.
 3. **Islak ve kuru.** Bitmemiş işe "still wet" deriz, bitene "dry". "Soon", "big things coming", "LFG", "gm" yazmayız.
 4. **Kedi konuşmaz, bakar.** Kısa, düz, biraz kuru bir ses. Emoji ve hashtag yok.
-5. **Bilmediğimizi söyleriz.** "We have not decided yet" bizde ayıp değil.
+5. **Bilmediğimizi söyleriz.** "We have not decided yet" bizde ayıp değil. Bitmeyen işe de "being built" deriz, tarih uydurmayız.
 6. **Asla yazma:** "unhackable", "quantum proof", fiyat vaadi, "OpenSea/Ink/Kraken partner".
 
 ## Köşeler
@@ -66,9 +66,7 @@ Yedekler:
 
 **2.** Görsel: `post-2-vault.png`
 
-> Your wallet has one key, and whoever has it is you. This cat does not care who you are. It wants 24 words.
->
-> There is a practice door on the site. Nothing in it is real except the signature.
+> Your wallet has one key, and whoever has it is you. This cat will not care who you are. It will want 24 words.
 
 **3.** Görsel: `post-3-twin.png`
 
@@ -86,9 +84,17 @@ Yedekler:
 
 > No date, no price, no link. When there is one, it goes on this wall first.
 
-**7.** Görsel: kendi yaptığın bir afiş.
+**7.** Görsel: `post-6-works.png`
+
+> The vault is being built. The builder takes a lot of breaks.
+
+**Site adresini duyurduğun gün.** Görsel: kendi yaptığın bir afiş.
 
 > Pick a cat. Press "Make a poster". Paste it under this one.
+
+**Liste açıldığı gün.** Önce sitede `list` kapısını aç (`docs/yayin.md`), sonra yaz:
+
+> The list is open. It is on our site and nowhere else. Nobody will write to you about it.
 
 ## Yeni afiş yapmak
 

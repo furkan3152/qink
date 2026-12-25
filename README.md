@@ -40,9 +40,9 @@ cd contracts && npm install && forge test
 cd site && npm install && npm run dev
 ```
 
-`site/src/deployed.json` holds the addresses. While it is empty the site runs as a preview and the vault works in practice mode only.
-`site/src/doors.ts` says which doors visitors may use: the gallery, the practice vault, the mint, the real vaults and the canary. Filling in the addresses
-opens none of them.
+`site/src/deployed.json` holds the addresses. While it is empty the site is there to read and look at.
+`site/src/doors.ts` says which doors visitors may use: the gallery, the list, the mint, the vaults, the canary and the practice vault. Filling in the addresses
+opens none of them. While the vaults are shut, the cellar is a building site (`scenes/works.py`): the cat forges the ring of the vault plate by plate.
 `/desk` puts the contracts on the chain from a browser wallet. After a change in `contracts/`, refresh what the desk deploys with
 `forge build` and `node site/scripts/artifacts.mjs`, which also checks that the verification files compile to exactly the same code.
 
@@ -50,8 +50,8 @@ opens none of them.
 opening a vault, sending ETH out of it, waking the cat. It needs Foundry and Playwright.
 With `FORK=https://rpc-gel.inkonchain.com` in front it does the same on a copy of Ink itself, against the SeaDrop that is deployed there. Nothing is spent.
 
-`node site/scripts/pictures.mjs http://localhost:5173` takes the banners in `brand/` straight from the rooms while `npm run dev` is running.
-`node site/scripts/x.mjs` takes the pictures for X: the article cover, a second header and the posters. The header comes from `pictures.mjs`, the profile picture from `logo.mjs`.
+`node site/scripts/pictures.mjs http://localhost:5173` takes the banners in `brand/` straight from the rooms while `VITE_EVERY_ROOM=1 npm run dev` is running.
+`node site/scripts/x.mjs` takes the pictures for X: the article cover, a second header and the posters. `node site/scripts/story.mjs` takes the three pictures inside the article from the sets in `scenes/story.py`. The header comes from `pictures.mjs`, the profile picture from `logo.mjs`.
 `node site/scripts/logo.mjs` writes the name, the avatar and the icons from `site/src/ui/letters.ts`. The letters ! N K are drawn after
 Gravitas One by Sorkin Type, SIL Open Font License.
 
