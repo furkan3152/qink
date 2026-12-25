@@ -11,3 +11,4 @@ broadcast/
 __pycache__/
 *.pyc
 art/prints/
+scenes/bake/

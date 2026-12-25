@@ -16,7 +16,8 @@ curled over (**?**) when it is not. A cat that has not been revealed is a puddle
 
 | Floor | Room | What happens there |
 |---|---|---|
-| 4 | Attic | The first cat sits on a crate of canary yellow ink. Mint. |
+| 5 | Attic | The first cat sits on a crate of canary yellow ink. Mint. |
+| 4 | Poster room | The old FheCat poster is still on the wall and the new one is pasted over it. What Q!NK is, where it came from, what is open. |
 | 3 | Press room | The night press prints the portraits. The collection hangs to dry. |
 | 2 | Canary room | A yellow canary guards an old kind of lock. If it stops singing, the old ink can be copied. |
 | 1 | Cellar | The vault. Doors that open only for the new ink. |

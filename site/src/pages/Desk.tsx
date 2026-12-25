@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { encodeDeployData, formatEther, isAddress, parseEther, type Abi, type Address, type Hex } from 'viem'
 import artifacts from '../desk/artifacts.json'
 import { CATS, LINKS, LIVE } from '../config'
+import { DOORS } from '../doors'
 import { CATS_ABI } from '../vault/abi'
 import { chain, plainly, reader, roomy, wallet } from '../vault/live'
 
@@ -51,7 +52,9 @@ export function Desk() {
         {Step({ n: 7, title: 'Asıl klasör', done: !!f?.art, children: <div className="ask"><label>Sonunda / olmalı. Kuruma başlayınca bir daha değişmez<input value={art} onChange={e => setArt(e.target.value.trim())} placeholder={f?.art || 'ipfs://…/'} spellCheck={false} /></label><button className="btn line" disabled={off || !mine || !/^(ipfs|https):\/\/.+\/$/.test(art) || !!f?.dryBlock} onClick={() => call('Klasör', 'setArt', [art])}>Yaz</button></div> })}
         {Step({ n: 8, title: 'Resimlerin parmak izi', done: !!f && !zero.test(f.proof), children: <div className="ask"><label>İlk mint’ten önce yazılmalı, sonra yazılamaz<input value={proof} onChange={e => setProof(e.target.value.trim())} placeholder={f && !zero.test(f.proof) ? f.proof : '0x…'} spellCheck={false} /></label><button className="btn line" disabled={off || !mine || !/^0x[0-9a-f]{64}$/i.test(proof) || !!f?.minted} onClick={() => call('Parmak izi', 'setProvenanceHash', [proof])}>Yaz</button></div> })}
       </ol></section>
-      <section className="sheet"><h2>Siteyi aç</h2><p>Bunu <code>site/src/deployed.json</code> dosyasına yapıştır ve gönder. OpenSea adresini de yaz. Site o an canlıya geçer.</p><pre>{json}</pre><div className="do"><button className="btn line" onClick={() => { void navigator.clipboard.writeText(json); setCopied(true) }}>{copied ? 'Kopyalandı' : 'Kopyala'}</button></div></section>
+      <section className="sheet"><h2>Siteyi aç</h2><p>Bunu <code>site/src/deployed.json</code> dosyasına yapıştır ve gönder. OpenSea adresini de yaz. Site o an zinciri okumaya başlar, ama mint ve kasa kapıları kapalı kalır.</p><pre>{json}</pre><div className="do"><button className="btn line" onClick={() => { void navigator.clipboard.writeText(json); setCopied(true) }}>{copied ? 'Kopyalandı' : 'Kopyala'}</button></div></section>
+      <section className="sheet"><h2>Kapılar</h2><p>Ziyaretçinin neyi kullanabileceğini <code>site/src/doors.ts</code> dosyası belirler. Hazır olunca ilgili kelimeyi <code>true</code> yap ve gönder. Mint kapısı için OpenSea adresi de yazılmış olmalı.</p>
+        <dl>{([['Kediler', DOORS.cats], ['Deneme kasası', DOORS.practice], ['Mint', DOORS.mint], ['Gerçek kasalar', DOORS.vaults], ['Kanarya', DOORS.canary]] as const).map(([n, on]) => <Fragment key={n}><dt>{n}</dt><dd>{on ? 'Açık' : 'Kapalı'}</dd></Fragment>)}</dl></section>
       <section className="sheet"><h2>Mint bitince</h2><p>{f ? `${f.minted.toLocaleString('tr')} / ${CATS.toLocaleString('tr')} kedi çıktı.` : 'Önce koleksiyonu kur.'} {f?.dry ? 'Mürekkep kurudu.' : f?.dryBlock ? f.now > f.dryBlock ? 'Beklenen blok geldi, kurutabilirsin.' : `${f.dryBlock - f.now} blok kaldı.` : ''}</p><ol className="steps">
         {Step({ n: 9, title: 'Kurumaya bırak', done: !!f?.dryBlock, children: <><p>Mint’i kapatır ve sırayı belirleyecek bloğu seçer. 3.333’ten az kedi çıktıysa sayı orada kalır.</p><button className="btn line" disabled={off || !mine || !f?.minted || !f.art || !!f.dryBlock} onClick={() => confirm('Mint kapanacak ve resim klasörü bir daha değişmeyecek. Devam?') && call('Kuruma', 'startDrying')}>Başlat</button></> })}
         {Step({ n: 10, title: 'Kurut', done: !!f?.dry, children: <><p>Bir iki dakika sonra bas. Herkes basabilir.</p><button className="btn line" disabled={off || !f?.dryBlock || f.dry || f.now <= f.dryBlock} onClick={() => call('Kurut', 'dry')}>Kurut</button> <button className="plain" onClick={() => job('Bak', async () => {})}>Yenile</button></> })}

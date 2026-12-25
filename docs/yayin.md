@@ -52,7 +52,17 @@ Her kontratın yanındaki **Doğrulama dosyası**nı indir, **doğrulama sayfas�
 
 ## 4. Siteyi canlıya al
 
-Masadaki "Siteyi aç" kutusunu kopyala, `site/src/deployed.json` dosyasına yapıştır, `opensea` alanına koleksiyon sayfanın adresini yaz ve gönder. Site kendiliğinden canlı hâle geçer.
+Masadaki "Siteyi aç" kutusunu kopyala, `site/src/deployed.json` dosyasına yapıştır, `opensea` alanına koleksiyon sayfanın adresini yaz ve gönder. Site o an zinciri okumaya başlar ama hiçbir kapı kendiliğinden açılmaz.
+
+Kapıları sen açarsın. `site/src/doors.ts` dosyasında ilgili kelimeyi `true` yap ve gönder:
+
+| Kelime | Ne açılır | Ne zaman |
+|---|---|---|
+| `cats` | 3.333 kedinin galerisi | Şu an açık |
+| `practice` | Deneme kasası | Şu an açık |
+| `mint` | Ana sayfadaki mint düğmesi | OpenSea sayfası hazır olunca. `opensea` boşsa açılmaz |
+| `vaults` | Gerçek kasalar | Kediler kuruyunca |
+| `canary` | Kanaryanın ödülü | Kanarya kontratı kurulunca |
 
 Önizleme şu an Render'da: `https://qink.onrender.com`. Güvenlik kuralları sayfanın içinde de var, o yüzden Render'da da geçerli. Site oradan yayında kalabilir.
 

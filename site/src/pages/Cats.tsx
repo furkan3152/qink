@@ -3,6 +3,7 @@ import { CATS } from '../config'
 import { FACES, HATS, MOUTHS, NECKS, PLACES, TAILS, useBook, type Cat } from '../cats/book'
 
 import { pictureOf } from '../cats/Portrait'
+import { DOORS } from '../doors'
 import { useStatus } from '../status'
 import { go, to } from '../ui/route'
 
@@ -10,6 +11,7 @@ const FAMILIES: [string, (c: Cat) => string | undefined][] = [
   ['Place', c => PLACES[c.place]], ['Coat', c => c.coat], ['Light', c => c.light], ['Head', c => HATS[c.hat] || 'Bare'], ['Face', c => FACES[c.face] || 'Bare'], ['Mouth', c => MOUTHS[c.mouth] || 'Nothing'], ['Neck', c => NECKS[c.neck] || 'Bare'],
   ['Pupil', c => c.pupil], ['Iris', c => c.iris], ['Mood', c => c.mood], ['Tail', c => TAILS[c.tail]], ['Side', c => c.side], ['Job', c => c.job],
 ]
+const ODD = 'The other half is missing'
 type Picked = Record<string, string[]>
 const read = (): { picked: Picked; q: string; pairs: boolean } => { const u = new URLSearchParams(location.search), picked: Picked = {}; for (const [f] of FAMILIES) { const v = u.get(f.toLowerCase()); if (v) picked[f] = v.split('~') } return { picked, q: u.get('q') ?? '', pairs: u.has('pairs') } }
 
@@ -31,10 +33,12 @@ export function Cats() {
   return (
     <main className="wall">
       <aside><div className="sheet">
+        {!DOORS.mint && <p className="stub">Nobody owns one yet. Looking is free.</p>}
         <h1>The cats</h1>
         <p>{s.dry ? 'The ink is dry. Every number has found its picture.' : `All ${CATS.toLocaleString('en')} prints. Which one belongs to which number is only settled after the mint, by the hash of a block nobody has seen yet.`}</p>
         <form className="ask" onSubmit={e => e.preventDefault()} role="search"><label>Name or print number<input value={q} onChange={e => change({ q: e.target.value })} spellCheck={false} autoComplete="off" /></label></form>
         <div className="do"><button className="btn line" aria-pressed={pairs} onClick={() => change({ pairs: !pairs })}>Twins together</button><button className="btn line" onClick={lucky} disabled={!book}>Any cat</button></div>
+        <p className="more"><button className="plain" onClick={() => change({ picked: { Job: (counts.Job ?? []).map(([v]) => v).filter(v => v !== ODD) }, q: '', pairs: true })} disabled={!book}>The ones with a trade</button><a className="plain" {...to('/cats/1110')}>The one without a twin</a></p>
         <details open={open} onToggle={e => setOpen(e.currentTarget.open)}><summary>Sort them out</summary>
           {FAMILIES.map(([f]) => <details key={f} className="family" open={Boolean(picked[f]?.length) || undefined}><summary>{f}{picked[f]?.length ? <b>{picked[f].join(', ')}</b> : null}</summary><ul>{counts[f]?.map(([v, n]) => <li key={v}><button aria-pressed={picked[f]?.includes(v) ?? false} onClick={() => flip(f, v)} disabled={!n && !picked[f]?.includes(v)}><span>{v}</span><i>{n}</i></button></li>)}</ul></details>)}
         </details>

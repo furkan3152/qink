@@ -3,6 +3,8 @@ import { CATS, isLive } from '../config'
 import { attributes, useBook, type Cat as Kind } from '../cats/book'
 import { LiveCat } from '../cats/live'
 import { pictureOf, type Edition } from '../cats/Portrait'
+import { savePoster } from '../cats/poster'
+import { DOORS } from '../doors'
 import { useStatus } from '../status'
 import { go, to } from '../ui/route'
 
@@ -17,7 +19,7 @@ export function Cat({ plate, onAlarm }: { plate: number; onAlarm: (on: boolean) 
     addEventListener('pointermove', move); document.documentElement.addEventListener('pointerleave', out); const up = (e: PointerEvent) => { if (e.pointerType === 'touch') out() }; addEventListener('pointerup', up)
     return () => { l.stop(); c.remove(); live.current = null; removeEventListener('pointermove', move); removeEventListener('pointerup', up); document.documentElement.removeEventListener('pointerleave', out) }
   }, [])
-  useEffect(() => { if (cat) { live.current?.show(cat); document.title = cat.name === 'Q!NK' ? 'Q!NK, the odd one' : `${cat.name}, Q!NK` } return () => { document.title = 'Q!NK' } }, [cat])
+  useEffect(() => { if (cat) { live.current?.show(cat); document.title = cat.name === 'Q!NK' ? 'Q!NK, the odd one' : `${cat.name}, Q!NK` } }, [cat])
   useEffect(() => { live.current?.set(night) }, [night])
   if (!(plate >= 1 && plate <= CATS)) return <main className="page"><div className="sheet"><h1>No such print</h1><p>They run from 1 to 3,333.</p><div className="do"><a className="btn wide" {...to('/cats')}>All cats</a></div></div></main>
   const share = (k: string, v: string) => book!.filter(c => attributes(c).some(([a, b]: string[]) => a === k && b === v)).length
@@ -33,7 +35,8 @@ export function Cat({ plate, onAlarm }: { plate: number; onAlarm: (on: boolean) 
           <div className="nights" role="group" aria-label="Edition">{NIGHTS.map(([e, name]) => <button key={e} aria-pressed={night === e} onClick={() => setNight(e)}>{name}</button>)}</div>
           {twin ? <a className="twin" {...to('/cats/' + twin.plate)}><img src={pictureOf(twin.plate, night)} width={80} height={80} alt="" /><span>{cat.side === 'Plate' ? 'Printed as' : 'Printed from'}<b>{twin.name}</b></span></a> : <p>3,333 is an odd number. Everybody else came off the press in pairs.</p>}
           <dl className="traits">{attributes(cat).filter(([k]: string[]) => k !== 'Side').map(([k, v]: string[]) => <div key={k}><dt>{k}</dt><dd>{v}<i>{k === 'Inks' ? '' : number(share(k, v))}</i></dd></div>)}</dl>
-          <div className="do"><button className="btn line" onClick={() => save(cat, night)}>Save the picture</button><button className="btn line" onClick={() => go('/cats/' + (1 + Math.floor(Math.random() * CATS)))}>Another cat</button></div>
+          <div className="do"><button className="btn wide" onClick={() => savePoster(cat, night)}>Make a poster</button><button className="btn line" onClick={() => save(cat, night)}>Save the picture</button><button className="btn line" onClick={() => go('/cats/' + (1 + Math.floor(Math.random() * CATS)))}>Another cat</button></div>
+          {!DOORS.mint && <p className="quiet more">Nobody owns this one yet. Which number it gets is settled after the mint.</p>}
           {isLive && s.dry && <p className="quiet more">This is number {((plate - 1 - s.shift + CATS) % CATS) + 1} on the chain.</p>}
         </>}
       </div></aside>

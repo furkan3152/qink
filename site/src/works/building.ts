@@ -17,6 +17,12 @@ export class Building {
   gl: GL; w = 0; h = 0; scale = 3; lift = 0; mind = new Mind(); dead = false
   /** Light levels that the page can change, by name: `lamp`, `alarm`, `door`... Multiplies what the room asks for. */
   dim: Record<string, number> = {}
+  /** Where `dim` is heading. The page sets this one and the lights follow. */
+  mood: Record<string, number> = {}
+  /** Something in the room that the cat looks at instead of the pointer, in head widths from its face. */
+  interest: [number, number] | null = null
+  /** How far the camera should stand to the side of the room's subject, in pixels of the room. */
+  aside = 0; private side = 0
   pointer = { x: -1, y: -1, on: 0 }
   coat = 'Ink'
   onReady?: () => void
@@ -45,7 +51,7 @@ export class Building {
     const gl = this.gl, vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
     const p = paletteTextures(gl); this.lut = p.lut; this.pal = p.pal
     this.progs = {
-      room: program(gl, source('room')), floor: program(gl, source('floor')),
+      room: program(gl, source('room').replace('ivec2(640,300)', `ivec2(${ROOM_W},${ROOM_H})`)), floor: program(gl, source('floor')),
       cat: program(gl, settle(source('actor', BARE), { uHat: 0, uNeck: 0, uFace: 0, uMouth: 0, uPose: 1, uCoat: COATS[this.coat as 'Ink'].uCoat })),
       bird: program(gl, source('bird')),
     }
@@ -107,7 +113,7 @@ export class Building {
   private place(i: number) {
     const fx = ROOMS[i].focus[0], crop = (j: number) => clamp(Math.round(ROOMS[j].focus[1] - this.h * .5), 0, ROOM_H - this.h)
     const a = clamp(Math.floor(this.lift), 0, ROOMS.length - 1), b = Math.min(a + 1, ROOMS.length - 1), camY = mix(a * (ROOM_H + FLOOR_H) + crop(a), b * (ROOM_H + FLOOR_H) + crop(b), this.lift - a)
-    return [clamp(Math.round(this.w * this.aim - fx), this.w - ROOM_W, 0), Math.round(i * (ROOM_H + FLOOR_H) - camY)]
+    return [clamp(Math.round(this.w * this.aim - fx - this.side), this.w - ROOM_W, 0), Math.round(i * (ROOM_H + FLOOR_H) - camY)]
   }
   /** Room and pixel under a point given in CSS pixels of the canvas. */
   under(x: number, y: number) { const px = Math.floor(x / this.scale), py = Math.floor(y / this.scale); for (let i = 0; i < ROOMS.length; i++) { const [ox, oy] = this.place(i); if (py >= oy && py < oy + ROOM_H) return { room: i, x: px - ox, y: py - oy } } return null }
@@ -135,7 +141,7 @@ export class Building {
       if (name === 'box') k = smooth(1.9, 3.4, now)
       if (name === 'amb') k = .15 + .85 * smooth(1.5, 2, now)
     }
-    if (!this.quiet) { const s = t / 1000; if (name === 'lamp') k *= .97 + .03 * Math.sin(s * 9.1) * Math.sin(s * 3.7); if (name === 'neon') k *= (Math.sin(s * 1.7) * Math.sin(s * .43 + 1) > .93 ? .45 : 1) * (.96 + .04 * Math.sin(s * 50)); if (name === 'box' || name === 'glow') k *= .92 + .08 * Math.sin(s * 1.3); }
+    if (!this.quiet) { const s = t / 1000; if (name === 'lamp') k *= .97 + .03 * Math.sin(s * 9.1) * Math.sin(s * 3.7); if (name === 'old') k *= Math.sin(s * 1.3) * Math.sin(s * .57 + 2) > .62 ? (Math.sin(s * 31) > -.2 ? .25 : .9) : .94 + .06 * Math.sin(s * 47); if (name === 'neon') k *= (Math.sin(s * 1.7) * Math.sin(s * .43 + 1) > .93 ? .45 : 1) * (.96 + .04 * Math.sin(s * 50)); if (name === 'box' || name === 'glow') k *= .92 + .08 * Math.sin(s * 1.3); }
     const red = this.red; if (name === 'alarm') return base * red * this.beat(t); if (name === 'dawn') return base * this.dawn * (1 - red); if (name === 'moon') k *= 1 - .5 * red - .6 * this.dawn; else if (red > 0 && name !== 'door') k *= mix(1, (name === 'lamp' ? .75 : .9) * this.beat(t), red)
     return base * k
   }
@@ -144,7 +150,7 @@ export class Building {
   private beat(t: number) { return this.quiet ? .8 : .35 + .65 * Math.pow(.5 + .5 * Math.sin(t / 1000 * 5.2), 2) }
   private live(dt: number, near: number) {
     const ease = (v: number, to: number, s: number) => (this.quiet ? to : Math.abs(to - v) < .004 ? to : mix(v, to, 1 - Math.exp(-dt * s)))
-    this.red = ease(this.red, this.alarm ? 1 : 0, 3); this.door = ease(this.door, this.doorTo, 2.2); this.mind.asleep = this.asleep && ROOMS[near].id === 'cellar'; this.mind.alert = this.alarm
+    this.red = ease(this.red, this.alarm ? 1 : 0, 3); this.door = ease(this.door, this.doorTo, 2.2); this.mind.asleep = this.asleep && ROOMS[near].id === 'cellar'; this.mind.alert = this.alarm; this.side = ease(this.side, this.aside, 1.6); for (const k in { ...this.dim, ...this.mood }) this.dim[k] = ease(this.dim[k] ?? 1, this.mood[k] ?? 1, 2.4)
     const b = this.bird, here = ROOMS[near].id === 'canary'; b.silent = ease(b.silent, this.alarm ? 1 : 0, 2.5)
     if (here && !this.alarm) { this.rest -= dt; if (this.rest < 0) { this.song = this.song > 0 ? 0 : 1; this.rest = this.song ? 2.6 + Math.random() * 1.6 : 2.5 + Math.random() * 3; if (this.song) this.onSong?.() } } else this.song = 0
     b.sing = ease(b.sing, this.song, 7); this.dawn = ease(this.dawn, here && !this.alarm ? this.song : 0, this.song ? 1.5 : .8); b.hop = b.sing * Math.max(0, Math.sin(this.last / 90)) * .5
@@ -184,7 +190,7 @@ export class Building {
     const box = (p: Pose) => { const x = clamp(p.box[0], 0, ROOM_W), y = clamp(p.box[1], 0, ROOM_H); gl.scissor(x, y, clamp(p.box[0] + p.box[2], 0, ROOM_W) - x, clamp(p.box[1] + p.box[3], 0, ROOM_H) - y) }
     const catAt = room.id === 'cellar' && meta.cushion && this.asleep ? this.door > .6 || this.quiet ? meta.cushion : undefined : meta.cat
     if (catAt) {
-      const foot = -2.95, ps = this.pose(meta, catAt, [.25, -.75, -.1], 2.75, foot), m = this.mind, target = this.pointer.x >= 0 && here ? this.lookAt(meta, catAt, ox, oy) : null; m.look(target); box(ps); gl.useProgram(pr.cat.p)
+      const foot = -2.95, ps = this.pose(meta, catAt, [.25, -.75, -.1], 2.75, foot), m = this.mind, target = here && this.interest ? this.interest : this.pointer.x >= 0 && here ? this.lookAt(meta, catAt, ox, oy) : null; m.look(target); box(ps); gl.useProgram(pr.cat.p)
       const head = m.head, v = { ...COATS[this.coat as 'Ink'], ...rig, uHead: head, uLid: m.lids, uGaze: m.gaze, uPupil: m.asleep ? PUPILS.Slit : m.puzzled ? PUPILS.Question : PUPILS.Bang, uIrisL: col('ffd21f', 1.15), uIrisR: col('ffd21f', 1.15), uTail: m.puzzled ? 2 : 1, uTailX: m.tail, uTime: time, uSS: this.slow > 1 ? 1 : 2, uTintA: [0, 0, 0], uTintB: [0, 0, 0] }
       set(gl, pr.cat, { ...v, uCamM: 0, uCamO: ps.at, uLens: meta.lens, uView: [ROOM_W, ROOM_H], uBall: ps.ball }); gl.uniformMatrix3fv(pr.cat.u.uCamM[0], false, ps.cam); gl.drawArrays(gl.TRIANGLES, 0, 3); acts[0] = ps.scale
       wh = whiskersIn(head, p => this.project(meta, catAt, p, foot))

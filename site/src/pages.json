@@ -1,0 +1,8 @@
+{
+  "/": { "title": "Q!NK, cats made of ink", "about": "3,333 cats made of ink, on Ink. Each one can open a vault that a stolen wallet key cannot." },
+  "/cats": { "title": "All 3,333 cats, Q!NK", "about": "Every print in the collection on one wall. Sort them by coat, hat, mood or trade, and find the one without a twin." },
+  "/vault": { "title": "The vault, Q!NK", "about": "One cat opens one vault. Try the practice door now: same steps, same signature, nothing on a chain." },
+  "/ink": { "title": "How it holds, Q!NK", "about": "What the vault protects, what it does not, and how a signature made only of hashes works." },
+  "/fhecat": { "title": "FheCat is now Q!NK", "about": "Why FheCat never reached mainnet, what we kept, and what the cats do now.", "picture": "/fhecat.png" },
+  "/desk": { "title": "Yayın masası, Q!NK", "about": "" }
+}

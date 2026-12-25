@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { encodeFunctionData, formatEther, getAddress, isAddress, parseEther, type Address, type Hex } from 'viem'
-import { isLive, LINKS } from '../config'
+import { LINKS } from '../config'
+import { DOORS } from '../doors'
 import { Portrait } from '../cats/Portrait'
 import { useBuilding } from '../ui/Stage'
 import { to } from '../ui/route'
@@ -57,11 +58,17 @@ export function Vault() {
   }
 
   let page: ReactNode
-  if (at.on === 'door') page = <>
+  if (at.on === 'door') page = DOORS.vaults ? <>
     <h1>Open a vault</h1>
     <p>Send a cat down with a new kind of key. The door it opens listens to that key and nothing else.</p>
-    <div className="do">{isLive && <button className="btn wide" onClick={() => enter(false, { on: 'pick' })} disabled={!!busy}>Bring a cat down</button>}<button className={isLive ? 'btn line' : 'btn wide'} onClick={() => enter(true, { on: 'pick' })}>Try it without a cat</button>{isLive && <button className="btn line" onClick={() => enter(false, { on: 'find' })}>I have a vault</button>}</div>
-    <p className="quiet" style={{ marginTop: 18 }}>{isLive ? 'No outside audit yet. Start with one cat and nothing else.' : 'The real cellar opens with the mint. The practice one works the same way, in this tab only.'}</p></>
+    <div className="do"><button className="btn wide" onClick={() => enter(false, { on: 'pick' })} disabled={!!busy}>Bring a cat down</button><button className="btn line" onClick={() => enter(true, { on: 'pick' })}>Try it without a cat</button><button className="btn line" onClick={() => enter(false, { on: 'find' })}>I have a vault</button></div>
+    <p className="quiet" style={{ marginTop: 18 }}>No outside audit yet. Start with one cat and nothing else.</p></>
+    : <>
+    <h1>Not open yet</h1>
+    <p>The real vaults open after the mint. Until then there is a practice door. It takes the same steps, makes the same 24 words and presses the same signature, and none of it touches a chain.</p>
+    {DOORS.practice && <div className="do"><button className="btn wide" onClick={() => enter(true, { on: 'pick' })}>Try the practice door</button><a className="btn line" {...to('/ink')}>How it holds</a></div>}
+    <hr />
+    <ol className="steps short"><li><b>Bring a cat.</b> One cat opens one vault.</li><li><b>Mix a key.</b> It becomes 24 words on paper.</li><li><b>Let it sleep.</b> The door now listens to your words, not to your wallet.</li></ol></>
   else if (at.on === 'pick') page = <>
     <h2>Which cat?</h2>
     {cats?.length ? <><p>It keeps its number and stays yours. It just sleeps down here.</p><ul className="pick">{cats.map(c => <li key={c}><button onClick={() => { setCat(c); setPart(0); go({ on: 'stir' }) }}><Portrait cat={c} practice={cellar?.practice} /><b>{c}</b></button></li>)}</ul></> : <p>There is no cat in this wallet. <a href={LINKS.opensea || undefined}>Find one on OpenSea</a> and come back.</p>}</>

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { CATS, isLive, LINKS, LIVE } from '../config'
 import { pictureOf } from '../cats/Portrait'
+import { DOORS } from '../doors'
 import { useStatus } from '../status'
+import { Doors } from '../ui/Doors'
 import { to } from '../ui/route'
 import { Vat } from '../vault/Vat'
 
@@ -11,7 +13,7 @@ function Dots({ bytes, seed, label }: { bytes: number; seed: number; label: stri
   useEffect(() => { const g = ref.current!.getContext('2d')!, d = g.createImageData(W, H); let x = seed; for (let i = 0; i < bytes * 8; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; if (x & 1) d.data.set([13, 11, 24, 255], i * 4) } g.putImageData(d, 0, 0) }, [])
   return <canvas ref={ref} width={W} height={H} className="dots" role="img" aria-label={label} />
 }
-const Address = ({ name, at }: { name: string; at: string }) => <><dt>{name}</dt><dd>{at ? <a href={`${LINKS.explorer}/address/${at}`} target="_blank" rel="noreferrer">{at.slice(0, 8)}…{at.slice(-6)}</a> : 'After launch'}</dd></>
+const Address = ({ name, at }: { name: string; at: string }) => <><dt>{name}</dt><dd>{at ? <a href={`${LINKS.explorer}/address/${at}`} target="_blank" rel="noreferrer">{at.slice(0, 8)}…{at.slice(-6)}</a> : 'Not on the chain yet'}</dd></>
 
 export function Ink() {
   const s = useStatus(), [part, setPart] = useState(0)
@@ -37,7 +39,7 @@ export function Ink() {
             <li><b>Your words wake it.</b> The vault does nothing without a signature from them. While it sleeps, OpenSea’s own permission to move cats does not reach it.</li>
           </ol>
           <p>The vault takes whatever else you send to its address on Ink: ETH, tokens, other NFTs. You can add your wallet as a second lock, change the key, or name an heir whose words start working after a silence you choose.</p>
-          <div className="do"><a className="btn wide" {...to('/vault')}>Try it without a cat</a></div>
+          <div className="do"><a className="btn wide" {...to('/vault')}>{DOORS.vaults ? 'Open a vault' : 'Try the practice door'}</a></div>
         </section>
         <section className="sheet"><h2>What holds, what does not</h2>
           <table><tbody>
@@ -60,10 +62,12 @@ export function Ink() {
         <section className="sheet"><h2>Which cat you get</h2>
           <p>All {CATS.toLocaleString('en')} prints are finished and <a {...to('/cats')}>on show</a>. The folder they are in is fixed before anybody can know the order. When the mint is over the contract names a block that does not exist yet, and its hash turns the whole row by some number of places. Your cat is wet until then. After that nobody can change it.</p>
         </section>
+        {!DOORS.vaults && <section className="sheet"><h2>What is open today</h2><Doors /><p style={{ marginTop: 18 }}>Mint comes first, then the drying, then the vaults. We will say when on X, and this list changes on the same day.</p></section>}
         <section className="sheet"><h2>Read it yourself</h2>
           <dl><Address name="Cats" at={LIVE.cats} /><Address name="Vaults" at={LIVE.vaults} /><Address name="Signature check" at={LIVE.seal} /><Address name="Canary" at={LIVE.canary} /></dl>
           <p style={{ marginTop: 16 }}>There is no owner who can open, stop or upgrade a vault. The collection has an owner, for the mint page and the royalties. <a href={LINKS.source} target="_blank" rel="noreferrer">All of the code is public</a>.</p>
           <p>{isLive ? 'Nobody outside has audited it. ' : 'It is not live yet and nobody outside has audited it. '}Until somebody does, treat a vault as a place for a cat and pocket money.</p>
+          <p>This project used to be called <a {...to('/fhecat')}>FheCat</a>.</p>
           <p className="quiet">Q!NK is not run by, or connected to, Ink, Kraken, OpenSea or NIST.</p>
         </section>
       </div>

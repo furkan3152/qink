@@ -14,6 +14,13 @@ export const ROOMS: Room[] = [
     },
   },
   {
+    id: 'wall', lights: ['lamp', 'moon', 'old', 'amb'], mix: { lamp: 1, moon: 1, old: 1, amb: 1 }, exposure: 1.6, focus: [302, 114], rain: 0, slots: 8,
+    rig: {
+      key: [{ light: 'lamp', from: [.60, .75, .60], color: 'ffb85a', power: 1.5 }], fill: '42326f',
+      rim: [{ light: 'moon', from: [-.90, .40, -.45], color: '8fa6ff', power: 2.2 }, { light: 'old', from: [-.85, -.45, .20], color: '22d8ff', power: .8 }],
+    },
+  },
+  {
     id: 'press', lights: ['lamp', 'moon', 'glow', 'amb'], mix: { lamp: 1, moon: 1, glow: 1, amb: 1 }, exposure: 1.6, focus: [282, 92], rain: 1, slots: 8,
     rig: {
       key: [{ light: 'lamp', from: [.55, .95, .45], color: 'ffae52', power: 1.6 }], fill: '42326f',
@@ -35,5 +42,6 @@ export const ROOMS: Room[] = [
     },
   },
 ]
-export const ROOM_W = 640, ROOM_H = 300, FLOOR_H = 72
+/** `VITE_FRAME` stands in for the size when a picture wider than a room is taken. */
+export const [ROOM_W, ROOM_H] = (import.meta.env.VITE_FRAME || '640x300').split('x').map(Number), FLOOR_H = 72
 export const roomAt = (id: string) => ROOMS.findIndex(r => r.id === id)
