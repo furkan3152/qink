@@ -1,0 +1,11 @@
+services:
+  - type: web
+    runtime: static
+    name: qink
+    repo: https://github.com/furkan3152/qink
+    branch: akdoin/wizardly-faraday-l2yh4t
+    rootDir: site
+    buildCommand: npm ci && npm run build && cp dist/index.html dist/404.html
+    staticPublishPath: dist
+    domains:
+      - qinks.app

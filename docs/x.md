@@ -116,7 +116,7 @@ Video: `night-shift.mp4` (23 saniye, sesli, 1920×1080). Sıra önemli: önce g�
 >
 > We never ask for your 24 words.
 >
-> https://qink.onrender.com/list
+> https://qinks.app/list
 
 ## Yeni afiş yapmak
 

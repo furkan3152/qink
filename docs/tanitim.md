@@ -4,7 +4,7 @@
 
 Q!NK, Ink ağı için hazırlanan 3.333 kedilik bir NFT koleksiyonu. Kediler mürekkepten yapılmış ve hiçbiri tam kurumamış. Her kedi, istersen, kuantum bilgisayarlara dayanıklı imzayla açılan bir kasanın kapısını da açar.
 
-**Önizleme:** [qink.onrender.com](https://qink.onrender.com)
+**Önizleme:** [qinks.app](https://qinks.app)
 
 > **Şu anki durum:** Koleksiyon, kontratlar ve site hazır. Kontratlar henüz Ink mainnet'e kurulmadı, OpenSea'de mint açılmadı ve bağımsız bir denetim yapılmadı.
 

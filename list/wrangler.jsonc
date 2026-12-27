@@ -3,6 +3,8 @@
   "name": "qink-list",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
-  "vars": { "SITES": "https://qink.onrender.com" },
+  "vars": { "SITES": "https://qinks.app https://www.qinks.app https://qink.onrender.com" },
+  "routes": [{ "pattern": "list.qinks.app", "custom_domain": true }],
+  "workers_dev": true,
   "d1_databases": [{ "binding": "DB", "database_name": "qink-list", "database_id": "a6095a79-7546-4862-b829-ac9b3652f4a9" }]
 }

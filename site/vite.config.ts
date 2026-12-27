@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const live = Boolean(JSON.parse(readFileSync(new URL('./src/deployed.json', import.meta.url), 'utf8')).cats)
-const host = process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : process.env.RENDER_EXTERNAL_URL || '')
+const host = process.env.SITE_URL || 'https://qinks.app'
 
 const cats = JSON.parse(readFileSync(new URL('../art/collection.json', import.meta.url), 'utf8')) as { plate: number; name: string }[]
 

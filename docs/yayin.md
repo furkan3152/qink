@@ -66,7 +66,7 @@ Kapıları sen açarsın. `site/src/doors.ts` dosyasında ilgili kelimeyi `true`
 
 `vaults` kapalıyken en alt katta şantiye var: kedi kasayı inşa ediyor. `vaults` açılınca yerine bitmiş mahzen gelir, ayrıca bir şey yapman gerekmez.
 
-Önizleme şu an Render'da: `https://qink.onrender.com`. Güvenlik kuralları sayfanın içinde de var, o yüzden Render'da da geçerli. Site oradan yayında kalabilir.
+Site `https://qinks.app` adresinde, Render'dan yayınlanıyor. Alan adı ve DNS Cloudflare'de. Güvenlik kuralları sayfanın içinde de var, o yüzden Render'da da geçerli. Site oradan yayında kalabilir.
 
 ### Mint listesi (gece vardiyası)
 

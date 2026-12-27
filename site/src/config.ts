@@ -6,5 +6,5 @@ export const isLive = Boolean(LIVE.cats)
 export const CATS = 3333
 export const LINKS = { x: 'https://x.com/Qinknft', opensea: LIVE.opensea, explorer: 'https://explorer.inkonchain.com', source: 'https://github.com/furkan3152/qink' }
 /** Where the list is kept, see `list/` at the top of the repository. It opens and closes from /admin. */
-export const LIST = (import.meta.env.VITE_LIST as string | undefined) || 'https://qink-list.kletia.workers.dev'
+export const LIST = (import.meta.env.VITE_LIST as string | undefined) || 'https://list.qinks.app'
 export type Address = `0x${string}`
