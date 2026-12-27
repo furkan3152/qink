@@ -98,43 +98,25 @@ Video: `night-shift.mp4` (23 saniye, sesli, 1920×1080). Sıra önemli: önce g�
 
 **Gönderi**
 
-> Two things are being built tonight.
+> A machine that could one day crack your wallet never sleeps.
 >
-> One is a machine that could one day work out the key to your wallet.
+> The cat building a post-quantum vault on @inkonchain does.
 >
-> The other is a post-quantum vault, on @inkonchain. A cat is building that one. It keeps falling asleep.
+> Night shift wanted. The list is open.
+
+**Daha da kısası**
+
+> The machine never sleeps. The cat does.
 >
-> The machine never sleeps. So the cat is hiring a night shift.
->
-> The list is open.
+> Night shift wanted. 3,333 post-quantum cats on @inkonchain.
 
 **İlk yanıt** (link burada dursun)
 
-> How to get on the shift:
+> Press your pass, quote this post with it, tell the cat why you can stay awake.
 >
-> Press your pass on our site. It carries a post-quantum seal, made on your own device.
-> Follow @Qinknft and like the post.
-> Tell the cat, in a comment, why you can stay awake.
-> Quote the post with your pass.
-> Hand in both links, your username and your wallet.
+> We never ask for your 24 words.
 >
 > https://qink.onrender.com/list
-
-**İkinci yanıt**
-
-> Who is hiring: Q!NK. 3,333 cats made of ink, living on Ink. Each one will open a vault that listens to post-quantum signatures.
->
-> The vault is still being built and nobody outside has audited it yet. We say so on every page.
->
-> We never ask for your 24 words, and nobody will write to you first.
-
-**Kısa hali** (tek gönderi istersen)
-
-> Night shift wanted.
->
-> A machine is learning to work out wallet keys. A cat is building a post-quantum vault on @inkonchain. The machine never sleeps. The cat sleeps eighteen hours a day.
->
-> 3,333 cats. One list. It is open.
 
 ## Yeni afiş yapmak
 
