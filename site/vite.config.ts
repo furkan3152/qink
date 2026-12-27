@@ -14,7 +14,7 @@ const pages = (dist: string) => {
   const home = readFileSync(`${dist}/index.html`, 'utf8'), put = (path: string, html: string) => { mkdirSync(`${dist}/${path}`, { recursive: true }); writeFileSync(`${dist}/${path}/index.html`, html) }
   const clean = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;'), first = said['/']
   for (const [path, { title, about, picture }] of Object.entries(said)) if (path !== '/') put(path.slice(1), home.replaceAll(first.title, () => clean(title)).replace(/(name="description" content=")[^"]*/, (_, a) => a + clean(about || first.about)).replace(/(og:description" content=")[^"]*/, (_, a) => a + clean(about || first.about)).replace('/share.png"', `${picture ?? '/share.png'}"`))
-  for (const { plate, name } of cats) put(`cats/${plate}`, home.replace('og:title" content="Q!NK, cats made of ink"', () => `og:title" content="${name === 'Q!NK' ? 'Q!NK, the odd one' : `${name}, Q!NK`}"`).replace('/share.png"', `/cats/awake/${plate}.png"`).replace('summary_large_image', 'summary'))
+  for (const { plate, name } of cats) put(`cats/${plate}`, home.replace('og:title" content="Q!NK, post-quantum cats"', () => `og:title" content="${name === 'Q!NK' ? 'Q!NK, the odd one' : `${name}, Q!NK`}"`).replace('/share.png"', `/cats/awake/${plate}.png"`).replace('summary_large_image', 'summary'))
 }
 
 // the rules from vercel.json also travel inside the page, for hosts that do not send them. A page cannot carry frame-ancestors, main.tsx does that part

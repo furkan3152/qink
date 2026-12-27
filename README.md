@@ -10,6 +10,7 @@ signatures (SLH-DSA, FIPS 205) instead of an ordinary wallet key.
 | `contracts/` | The collection, the vaults, the signature check and the canary. Solidity, Foundry |
 | `art/` | The shader that draws the cats, the list of all 3,333, the printer and the IPFS packer |
 | `scenes/` | The five rooms and the sets for X, modelled and lit in Blender, baked one light at a time |
+| `list/` | The mint list: a small Cloudflare Worker with a D1 database. `node --no-warnings list/test.mjs` tests it |
 | `site/` | The website: the building, the gallery, the vault, the launch desk |
 | `brand/` | Avatar, name, banners, and everything for X in `brand/x/` |
 | `docs/` | [The whole project, in Turkish](docs/tanitim.md), [the world](docs/world.md) [the launch guide, in Turkish](docs/yayin.md), [the X guide, in Turkish](docs/x.md) and [the article about FheCat](docs/makale.md) |
@@ -41,7 +42,7 @@ cd site && npm install && npm run dev
 ```
 
 `site/src/deployed.json` holds the addresses. While it is empty the site is there to read and look at.
-`site/src/doors.ts` says which doors visitors may use: the gallery, the list, the mint, the vaults, the canary and the practice vault. Filling in the addresses
+`site/src/doors.ts` says which doors visitors may use: the gallery, the mint, the vaults, the canary and the practice vault. Filling in the addresses
 opens none of them. While the vaults are shut, the cellar is a building site (`scenes/works.py`): the cat forges the ring of the vault plate by plate.
 `/desk` puts the contracts on the chain from a browser wallet. After a change in `contracts/`, refresh what the desk deploys with
 `forge build` and `node site/scripts/artifacts.mjs`, which also checks that the verification files compile to exactly the same code.
@@ -52,6 +53,7 @@ With `FORK=https://rpc-gel.inkonchain.com` in front it does the same on a copy o
 
 `node site/scripts/pictures.mjs http://localhost:5173` takes the banners in `brand/` straight from the rooms while `VITE_EVERY_ROOM=1 npm run dev` is running.
 `node site/scripts/x.mjs` takes the pictures for X: the article cover, a second header and the posters. `node site/scripts/story.mjs` takes the three pictures inside the article from the sets in `scenes/story.py`. The header comes from `pictures.mjs`, the profile picture from `logo.mjs`.
+`node site/scripts/film.mjs film` draws the frames of the night shift film from `scenes/machine.py` and `scenes/story.py`, `film_sound.py` makes its sound, and `film.mjs stills` takes the pictures the list needs.
 `node site/scripts/logo.mjs` writes the name, the avatar and the icons from `site/src/ui/letters.ts`. The letters ! N K are drawn after
 Gravitas One by Sorkin Type, SIL Open Font License.
 

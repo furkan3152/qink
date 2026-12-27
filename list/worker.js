@@ -1,0 +1,109 @@
+// The list, kept in one small table. Visitors can add a row and ask about their own. Everything else needs an admin.
+const P = 2n ** 256n - 2n ** 32n - 977n, N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n
+const G = [0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798n, 0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8n, 1n]
+const mod = (a, m = P) => { const r = a % m; return r < 0n ? r + m : r }
+const power = (b, e, m) => { let r = 1n; for (; e; e >>= 1n) { if (e & 1n) r = r * b % m; b = b * b % m } return r }
+const twice = ([x, y, z]) => { if (!z) return [x, y, z]; const a = mod(y * y), s = mod(4n * x * a), m = mod(3n * x * x), u = mod(m * m - 2n * s); return [u, mod(m * (s - u) - 8n * a * a), mod(2n * y * z)] }
+const plus = (p, q) => {
+  if (!p[2]) return q; if (!q[2]) return p; const a = mod(p[2] * p[2]), b = mod(q[2] * q[2]), u = mod(p[0] * b), s = mod(p[1] * b * q[2]), h = mod(q[0] * a - u), r = mod(q[1] * a * p[2] - s)
+  if (!h) return r ? [1n, 1n, 0n] : twice(p); const c = mod(h * h), d = mod(h * c), v = mod(u * c), x = mod(r * r - d - 2n * v); return [x, mod(r * (v - x) - s * d), mod(h * p[2] * q[2])]
+}
+const M64 = (1n << 64n) - 1n, rotl = (v, n) => n ? ((v << BigInt(n)) | (v >> BigInt(64 - n))) & M64 : v
+const ROUNDS = (() => { let r = 1; const bit = () => { const b = r & 1; r = r & 128 ? (r << 1) ^ 0x171 : r << 1; return b }; return Array.from({ length: 24 }, () => { let c = 0n; for (let j = 0; j < 7; j++) if (bit()) c |= 1n << BigInt((1 << j) - 1); return c }) })()
+export function keccak(bytes) {
+  const s = Array(25).fill(0n), n = Math.floor(bytes.length / 136) + 1, b = new Uint8Array(n * 136); b.set(bytes); b[bytes.length] ^= 1; b[b.length - 1] ^= 128; const v = new DataView(b.buffer)
+  for (let k = 0; k < n; k++) {
+    for (let i = 0; i < 17; i++) s[i] ^= v.getBigUint64(k * 136 + i * 8, true)
+    for (const rc of ROUNDS) {
+      const c = [0, 1, 2, 3, 4].map(x => s[x] ^ s[x + 5] ^ s[x + 10] ^ s[x + 15] ^ s[x + 20]); for (let i = 0; i < 25; i++) s[i] ^= c[(i + 4) % 5] ^ rotl(c[(i + 1) % 5], 1)
+      let x = 1, y = 0, t = s[1]; for (let i = 0; i < 24; i++) { [x, y] = [y, (2 * x + 3 * y) % 5]; const q = x + 5 * y, u = s[q]; s[q] = rotl(t, [1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 2, 14, 27, 41, 56, 8, 25, 43, 62, 18, 39, 61, 20, 44][i]); t = u }
+      for (let j = 0; j < 25; j += 5) { const r = s.slice(j, j + 5); for (let i = 0; i < 5; i++) s[j + i] = r[i] ^ (~r[(i + 1) % 5] & M64 & r[(i + 2) % 5]) }
+      s[0] ^= rc
+    }
+  }
+  const o = new Uint8Array(32), w = new DataView(o.buffer); for (let i = 0; i < 4; i++) w.setBigUint64(i * 8, s[i], true); return o
+}
+const hex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join(''), text = s => new TextEncoder().encode(s), big = b => BigInt('0x' + hex(b))
+/** The wallet that signed a sentence, or null. */
+export function signer(message, sig) {
+  if (!/^0x[0-9a-f]{130}$/i.test(sig)) return null; const m = text(message), pre = text(`\x19Ethereum Signed Message:\n${m.length}`), all = new Uint8Array(pre.length + m.length); all.set(pre); all.set(m, pre.length)
+  const r = BigInt(sig.slice(0, 66)), s = BigInt('0x' + sig.slice(66, 130)), v = parseInt(sig.slice(130), 16) % 27; if (v > 1 || !r || r >= N || !s || s > N / 2n) return null
+  let y = power(mod(r * r * r + 7n), (P + 1n) / 4n, P); if (mod(y * y) !== mod(r * r * r + 7n)) return null; if (Number(y & 1n) !== v) y = P - y
+  const i = power(r, N - 2n, N), a = mod(-big(keccak(all)) * i, N), b = mod(s * i, N), R = [r, y, 1n], both = plus(G, R); let q = [1n, 1n, 0n]
+  for (let k = 255n; k >= 0n; k--) { q = twice(q); const g = (a >> k) & 1n, h = (b >> k) & 1n; if (g || h) q = plus(q, g && h ? both : g ? G : R) }
+  if (!q[2]) return null; const z = power(q[2], P - 2n, P), z2 = mod(z * z), raw = (mod(q[0] * z2).toString(16).padStart(64, '0') + mod(q[1] * z2 * z).toString(16).padStart(64, '0')).match(/../g).map(h => parseInt(h, 16)); return '0x' + hex(keccak(new Uint8Array(raw))).slice(24)
+}
+
+const sha = async s => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', text(s)))), now = () => Math.floor(Date.now() / 1000), fresh = () => hex(crypto.getRandomValues(new Uint8Array(32)))
+class No extends Error { constructor(code, status = 400) { super(code); this.status = status } }
+const HANDLE = /^[A-Za-z0-9_]{1,15}$/, WALLET = /^0x[0-9a-f]{40}$/
+/** Takes any address of a post and gives back the plain one, with whose it is. */
+export const post = s => { const m = /^(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\/(\d{5,25})(?:[/?#].*)?$/.exec(String(s ?? '').trim()); return m && { who: m[1].toLowerCase(), id: m[2], url: `https://x.com/${m[1]}/status/${m[2]}` } }
+const settings = async db => Object.fromEntries((await db.prepare('SELECT k, v FROM settings').all()).results.map(r => [r.k, r.v]))
+const put = (db, k, v) => db.prepare('INSERT INTO settings (k, v) VALUES (?1, ?2) ON CONFLICT (k) DO UPDATE SET v = ?2').bind(k, v)
+/** Counts what somebody does within a window of time. Addresses are kept as a salted hash and forgotten after a day. */
+async function slow(env, req, what, most, span) {
+  const who = (await sha(env.SALT + (req.headers.get('CF-Connecting-IP') ?? ''))).slice(0, 24), t = now(), k = `${what}:${who}:${Math.floor(t / span)}`
+  const r = await env.DB.prepare('INSERT INTO taps (k, n, until) VALUES (?1, 1, ?2) ON CONFLICT (k) DO UPDATE SET n = n + 1 RETURNING n').bind(k, t + span).first(); if (Math.random() < .02) await env.DB.prepare('DELETE FROM taps WHERE until < ?').bind(t).run(); if (r.n > most) throw new No('slow', 429)
+}
+async function admin(env, req) {
+  const t = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, ''); if (!/^[0-9a-f]{64}$/.test(t)) throw new No('door', 401)
+  const s = await env.DB.prepare('SELECT * FROM sessions WHERE id = ? AND until > ?').bind(await sha(t), now()).first(); if (!s) throw new No('door', 401)
+  if (s.who !== 'code' && !(await env.DB.prepare('SELECT 1 FROM admins WHERE wallet = ?').bind(s.who).first())) throw new No('door', 401); return s
+}
+async function enter(env, who) { const t = fresh(); await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE until < ?').bind(now()), env.DB.prepare('INSERT INTO sessions (id, who, until) VALUES (?, ?, ?)').bind(await sha(t), who, now() + 12 * 3600)]); return { token: t, who } }
+const say = (nonce, site) => `Q!NK admin\n\nI am signing in to look after the list.\nThis costs nothing and moves nothing.\n\nSite: ${site}\nNumber: ${nonce}`
+/** Checks a signed number, once. */
+async function proven(env, b, site) {
+  const n = await env.DB.prepare('DELETE FROM nonces WHERE n = ? AND until > ? RETURNING n').bind(String(b.nonce ?? ''), now()).first(); if (!n) throw new No('stale', 401)
+  const w = signer(say(n.n, site), String(b.sig ?? '')); if (!w || w !== String(b.wallet ?? '').toLowerCase()) throw new No('signature', 401); return w
+}
+
+const doors = {
+  async 'GET /state'({ env }) { const s = await settings(env.DB), c = await env.DB.prepare('SELECT COUNT(*) AS n FROM list').first(); return { open: s.open === '1' && Boolean(s.post), post: s.open === '1' ? s.post ?? '' : '', count: c.n } },
+  async 'POST /join'({ env, req, b }) {
+    const s = await settings(env.DB); if (s.open !== '1' || !s.post) throw new No('shut', 403); await slow(env, req, 'join', 60, 3600)
+    const handle = String(b.handle ?? '').trim().replace(/^@/, ''), wallet = String(b.wallet ?? '').trim().toLowerCase(), quote = post(b.quote), reply = post(b.reply), seal = String(b.seal ?? '').toUpperCase()
+    if (!HANDLE.test(handle)) throw new No('handle'); if (!WALLET.test(wallet) || /^0x0{40}$/.test(wallet)) throw new No('wallet'); if (!quote) throw new No('quote'); if (!reply) throw new No('reply'); if (quote.who !== handle.toLowerCase()) throw new No('quote-other'); if (reply.who !== handle.toLowerCase()) throw new No('reply-other')
+    if (quote.id === reply.id || quote.id === post(s.post)?.id || reply.id === post(s.post)?.id) throw new No('same'); if (!/^[0-9A-F]{8}$/.test(seal)) throw new No('seal')
+    const r = await env.DB.prepare('INSERT INTO list (handle, wallet, quote, reply, seal, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id').bind(handle, wallet, quote.url, reply.url, seal, now()).first()
+    if (!r) throw new No((await env.DB.prepare('SELECT 1 FROM list WHERE handle = ?').bind(handle).first()) ? 'handle-taken' : (await env.DB.prepare('SELECT 1 FROM list WHERE wallet = ?').bind(wallet).first()) ? 'wallet-taken' : 'link-taken', 409); return { number: r.id }
+  },
+  // both halves are needed, so nobody can look up somebody else's wallet or name
+  async 'POST /mine'({ env, req, b }) { await slow(env, req, 'mine', 200, 3600); const r = await env.DB.prepare('SELECT id, state FROM list WHERE handle = ? AND wallet = ?').bind(String(b.handle ?? '').trim().replace(/^@/, ''), String(b.wallet ?? '').trim().toLowerCase()).first(); if (!r) throw new No('nobody', 404); return { number: r.id, state: r.state } },
+  async 'GET /admin/how'({ env }) { return { code: (await settings(env.DB)).code !== 'off' } },
+  async 'POST /admin/code'({ env, req, b }) { await slow(env, req, 'code', 8, 900); if ((await settings(env.DB)).code === 'off') throw new No('code-off', 403); if ((await sha(String(b.code ?? '').trim())) !== env.CODE) throw new No('code', 401); return enter(env, 'code') },
+  async 'POST /admin/nonce'({ env, req, site }) { await slow(env, req, 'nonce', 40, 900); const n = fresh().slice(0, 32); await env.DB.batch([env.DB.prepare('DELETE FROM nonces WHERE until < ?').bind(now()), env.DB.prepare('INSERT INTO nonces (n, until) VALUES (?, ?)').bind(n, now() + 600)]); return { nonce: n, message: say(n, site) } },
+  async 'POST /admin/wallet'({ env, req, b, site }) { await slow(env, req, 'wallet', 20, 900); const w = await proven(env, b, site); if (!(await env.DB.prepare('SELECT 1 FROM admins WHERE wallet = ?').bind(w).first())) throw new No('stranger', 403); return enter(env, w) },
+}
+const inside = {
+  async 'GET /admin/list'({ env, url }) {
+    const q = url.searchParams, state = q.get('state') ?? '', find = `%${(q.get('find') ?? '').trim().replace(/^@/, '').replace(/[\\%_]/g, '\\$&')}%`, after = Number(q.get('after')) || 0
+    const [rows, sums] = await env.DB.batch([env.DB.prepare("SELECT * FROM list WHERE (?1 = '' OR state = ?1) AND (handle LIKE ?2 ESCAPE '\\' OR wallet LIKE ?2 ESCAPE '\\' OR seal LIKE ?2 ESCAPE '\\') AND id > ?3 ORDER BY id LIMIT 100").bind(state, find, after), env.DB.prepare('SELECT state, COUNT(*) AS n FROM list GROUP BY state')]); return { rows: rows.results, sums: Object.fromEntries(sums.results.map(r => [r.state, r.n])) }
+  },
+  async 'POST /admin/mark'({ env, b }) { const ids = (Array.isArray(b.ids) ? b.ids : []).filter(Number.isInteger).slice(0, 100); if (!ids.length || !['new', 'yes', 'no'].includes(b.state)) throw new No('mark'); await env.DB.batch(ids.map(i => env.DB.prepare('UPDATE list SET state = ? WHERE id = ?').bind(b.state, i))); return {} },
+  async 'POST /admin/remove'({ env, b }) { if (!Number.isInteger(b.id)) throw new No('mark'); await env.DB.prepare('DELETE FROM list WHERE id = ?').bind(b.id).run(); return {} },
+  async 'GET /admin/settings'({ env, me }) { const s = await settings(env.DB); return { open: s.open === '1', post: s.post ?? '', code: s.code !== 'off', me: me.who, admins: (await env.DB.prepare('SELECT wallet, at FROM admins ORDER BY at').all()).results } },
+  async 'POST /admin/settings'({ env, b }) {
+    const s = await settings(env.DB), p = b.post === undefined ? post(s.post) : post(b.post); if (b.post && !p) throw new No('post'); if (b.open && !p) throw new No('post'); const w = []
+    if (b.post !== undefined) w.push(put(env.DB, 'post', p?.url ?? '')); if (b.open !== undefined) w.push(put(env.DB, 'open', b.open ? '1' : '0')); if (w.length) await env.DB.batch(w); return {}
+  },
+  /** The code is only there for the first visit. As soon as a wallet has proven itself, the code is dead. */
+  async 'POST /admin/admins'({ env, b, me, site }) {
+    if (b.sig) { const w = await proven(env, b, site); await env.DB.batch([env.DB.prepare('INSERT INTO admins (wallet, at) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(w, now()), put(env.DB, 'code', 'off'), env.DB.prepare("DELETE FROM sessions WHERE who = 'code'")]); return enter(env, w) }
+    if (me.who === 'code') throw new No('sign-first', 403); const w = String(b.wallet ?? '').trim().toLowerCase(); if (!WALLET.test(w)) throw new No('wallet')
+    if (b.remove) { if (w === me.who) throw new No('yourself'); await env.DB.batch([env.DB.prepare('DELETE FROM admins WHERE wallet = ?').bind(w), env.DB.prepare('DELETE FROM sessions WHERE who = ?').bind(w)]) } else await env.DB.prepare('INSERT INTO admins (wallet, at) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(w, now()).run(); return {}
+  },
+  async 'POST /admin/leave'({ env, me }) { await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(me.id).run(); return {} },
+}
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url), from = req.headers.get('Origin') ?? '', site = env.SITES.split(' ').includes(from) ? from : '', head = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin', ...(site ? { 'Access-Control-Allow-Origin': site, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' } : {}) }
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: head })
+    try {
+      const at = `${req.method} ${url.pathname}`, open = Object.hasOwn(doors, at) ? doors[at] : null, shut = Object.hasOwn(inside, at) ? inside[at] : null; if (!open && !shut) throw new No('nothing', 404); if (req.method === 'POST' && !site) throw new No('site', 403)
+      const me = shut ? await admin(env, req) : null; let b = {}; if (req.method === 'POST') { const t = await req.text(); if (t.length > 5000) throw new No('long', 413); try { b = JSON.parse(t || '{}') } catch { throw new No('json') } if (!b || typeof b !== 'object') throw new No('json') }
+      return new Response(JSON.stringify(await (open ?? shut)({ env, req, url, b, me, site })), { headers: head })
+    } catch (e) { if (!(e instanceof No)) console.error(e); return new Response(JSON.stringify({ error: e instanceof No ? e.message : 'broken' }), { status: e.status ?? 500, headers: head }) }
+  },
+}

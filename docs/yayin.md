@@ -59,7 +59,6 @@ Kapıları sen açarsın. `site/src/doors.ts` dosyasında ilgili kelimeyi `true`
 | Kelime | Ne açılır | Ne zaman |
 |---|---|---|
 | `cats` | 3.333 kedinin galerisi | Şu an açık |
-| `list` | Mint listesi, `/list` sayfası | Liste açılınca. `site/src/config.ts` içindeki `list` adresi boşsa açılmaz |
 | `mint` | Ana sayfadaki mint düğmesi | OpenSea sayfası hazır olunca. `opensea` boşsa açılmaz |
 | `vaults` | Gerçek kasalar | Kediler kuruyunca |
 | `canary` | Kanaryanın ödülü | Kanarya kontratı kurulunca |
@@ -68,6 +67,17 @@ Kapıları sen açarsın. `site/src/doors.ts` dosyasında ilgili kelimeyi `true`
 `vaults` kapalıyken en alt katta şantiye var: kedi kasayı inşa ediyor. `vaults` açılınca yerine bitmiş mahzen gelir, ayrıca bir şey yapman gerekmez.
 
 Önizleme şu an Render'da: `https://qink.onrender.com`. Güvenlik kuralları sayfanın içinde de var, o yüzden Render'da da geçerli. Site oradan yayında kalabilir.
+
+### Mint listesi (gece vardiyası)
+
+Bunun kapısı kodda değil, `/admin` sayfasında.
+
+1. `/admin` sayfasına giriş koduyla gir, **Cüzdanımı ekle**ye bas ve imzala. Kod o anda kapanır, bundan sonra yalnızca cüzdanla girilir. Ekipten başkasını adresiyle eklersin.
+2. Duyuruyu X'te paylaş (`docs/x.md`), linkini kutuya yapıştır, **Listeyi aç**a bas.
+3. Başvurular önüne düşer. Quote ve yoruma bakıp **Kabul** ya da **Ret** de. Site yalnızca iki linkin de yazılan kullanıcı adına ait olduğunu denetler; takibi, beğeniyi ve quote'taki kartı sen görürsün.
+4. **Kabul edilen cüzdanlar** düğmesi listeyi dosya olarak indirir, OpenSea Studio'daki ön mint aşamasına onu yüklersin.
+
+Sunucu `list/` klasöründe, Cloudflare'de çalışıyor. Site yeni bir alan adına taşınırsa yeni adresi sunucudaki `SITES` değerine ekle, yoksa başvurular reddedilir.
 
 ## 5. Mint bitince
 

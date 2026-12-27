@@ -30,7 +30,7 @@ export class Building {
   onFail: (e: Error) => void = e => console.error(e.message.slice(0, 1200))
   private rooms: (Loaded | undefined)[] = []; private asked = new Set<number>(); private progs!: { cat: Program; bird: Program; room: Program; floor: Program; smith?: Program }
   private fb!: WebGLFramebuffer; private act: WebGLTexture[] = []; private lut!: WebGLTexture; private pal!: WebGLTexture; private blank!: WebGLTexture; private blankSlots!: WebGLTexture
-  private born = 0; private raf = 0; private last = 0; private started = false; private slow = 0; private red = 0; private song = 0; private rest = 1.5; private dawn = 0
+  private born = 0; private raf = 0; private last = 0; private started = false; private slow = 0; private gap = 24; private seen = 0; private calm = 0; private red = 0; private song = 0; private rest = 1.5; private dawn = 0
   /** True when the visitor asked for less motion. */
   quiet: boolean
   /** How far the vault door is open, 0 to 1, and where it is going. */
@@ -71,7 +71,7 @@ export class Building {
     this.scale = n / dpr; this.w = Math.min(ROOM_W, Math.ceil(cssW * dpr / n)); this.h = Math.min(ROOM_H, Math.ceil(cssH * dpr / n)); this.aim = aim
     this.canvas.width = this.w; this.canvas.height = this.h; this.canvas.style.width = this.w * this.scale + 'px'; this.canvas.style.height = this.h * this.scale + 'px'; if (this.started) this.frame(performance.now(), true)
   }
-  private aim = .5
+  private aim = .5; private was = -1
 
   private async load(i: number) {
     if (this.asked.has(i) || !ROOMS[i]) return; this.asked.add(i)
@@ -82,7 +82,7 @@ export class Building {
       const view = async (at: string): Promise<View> => { const t = (await Promise.all(names.map(n => picture(`${at}${n}.webp`)))).map(p => texture(gl, p)); return { lights: t.slice(0, k), tex: { data: t[k], normal: t[k + 1], albedo: t[k + 2], uv: t[k + 3] } } }
       const r: Loaded = { room, meta, ...await view(at), doors: [], slotsOn: 0 }; this.rooms[i] = r
       // the widest first, so that there is something to show if the door has to open early. The ring goes up in order
-      for (const n of room.door?.map((_, n) => n).sort((a, b) => (room.id === 'works' ? 0 : (b === room.door!.length - 1 ? 1 : 0) - (a === room.door!.length - 1 ? 1 : 0))) ?? []) r.doors[n] = await view(this.base + room.door![n])
+      for (const n of room.door?.map((_, n) => n).sort((a, b) => (room.id === 'works' ? 0 : (b === room.door!.length - 1 ? 1 : 0) - (a === room.door!.length - 1 ? 1 : 0))) ?? []) if (!this.tier || n % 3 === 1) r.doors[n] = await view(this.base + room.door![n])
     } catch (e) { this.asked.delete(i); console.warn(e) }
   }
   /** Hangs pictures on the lines of a room. */
@@ -110,7 +110,14 @@ export class Building {
     if (++this.tape!.x % 9 === 0) { g.fillStyle = '#c9b48a'; g.fillRect(W - 2, 0, 1, W) } g.fillStyle = this.alarm ? '#a3101c' : '#1a1230'; g.fillRect(W - 3, Math.min(this.tape!.y, to) - 7, 3, Math.abs(to - this.tape!.y) + 14); this.tape!.y = to
   }
 
-  start() { this.dead = false; this.started = true; this.load(0); cancelAnimationFrame(this.raf); const step = (t: number) => { this.raf = requestAnimationFrame(step); if (!document.hidden) try { this.frame(t) } catch (e) { this.stop(); this.onFail(e as Error) } }; this.raf = requestAnimationFrame(step) }
+  /** 0 draws everything. Higher numbers are for machines that cannot keep up: fewer pictures a second, then only when something moves. */
+  tier = 0
+  /** Measures how fast this machine really is, and asks for less when it struggles. */
+  private pace(t: number) {
+    const d = t - this.seen; this.seen = t; if (!this.born || d > 900 || t - this.born < 1500) return; this.gap = mix(this.gap, d, .06); this.calm = this.gap > 42 ? this.calm + d : 0
+    if (this.calm > 1400 && this.tier < 3) { this.tier++; this.calm = 0; this.gap = 24 }
+  }
+  start() { this.dead = false; this.started = true; this.load(clamp(Math.round(this.lift), 0, ROOMS.length - 1)); cancelAnimationFrame(this.raf); const step = (t: number) => { this.raf = requestAnimationFrame(step); if (!document.hidden) try { this.pace(t); this.frame(t) } catch (e) { this.stop(); this.onFail(e as Error) } }; this.raf = requestAnimationFrame(step) }
   stop() { this.dead = true; cancelAnimationFrame(this.raf) }
 
   /** Left edge and top edge of room `i` on the canvas, top counted downwards. */
@@ -166,10 +173,10 @@ export class Building {
   /** The ring is closed and the light behind it comes up. */
   private lit = 0
   frame(t: number, force = false) {
-    if (!force && t - this.last < (this.slow > 1 ? 62 : 31)) return
+    const moving = this.lift !== this.was; if (!force && t - this.last < (this.tier > 2 ? (moving ? 90 : 700) : this.tier > 1 ? (moving ? 62 : 125) : this.tier || this.slow > 1 ? 62 : 31)) return; this.was = this.lift
     const gl = this.gl, pr = this.progs, dt = Math.min(.1, (t - this.last) / 1000); this.last = t
-    const near = Math.round(this.lift); this.load(clamp(near, 0, ROOMS.length - 1)); if (this.rooms[0] && this.born && t - this.born > 2500) { this.load(near + 1); this.load(near - 1) }
-    if (!pr.room.ready() || !pr.floor.ready() || !pr.cat.ready() || !this.rooms[0]) return
+    const near = Math.round(this.lift); this.load(clamp(near, 0, ROOMS.length - 1)); if (this.born && t - this.born > 2500) { this.load(near + 1); this.load(near - 1) }
+    if (!pr.room.ready() || !pr.floor.ready() || !pr.cat.ready() || (!this.born && !this.rooms[clamp(near, 0, ROOMS.length - 1)])) return
     if (!this.born) { this.born = this.quiet ? t - 9999 : t; this.onReady?.() }
     this.pointer.on = mix(this.pointer.on, this.pointer.x >= 0 ? 1 : 0, .15); this.mind.tick(dt, t / 1000, this.quiet); this.live(dt, clamp(near, 0, ROOMS.length - 1))
     const began = performance.now()
@@ -202,7 +209,7 @@ export class Building {
     const job = room.id === 'works' && meta.anvil && pr.smith?.ready() ? this.smith : null, who = job ? pr.smith! : pr.cat, glare = [0, 0, 0]
     if (catAt) {
       const foot = -2.95, ps = this.pose(meta, catAt, [.25, -.75, -.1], 2.75, foot), m = this.mind, target = here && job?.busy ? [.72, -.75] as [number, number] : here && this.interest ? this.interest : this.pointer.x >= 0 && here ? this.lookAt(meta, catAt, ox, oy) : null; m.look(target); box(ps); gl.useProgram(who.p)
-      const head = m.head.slice() as typeof m.head, arm = job ? this.reach(meta, catAt, job) : {}, v = { ...COATS[this.coat as 'Ink'], ...rig, uHead: head, uLid: m.lids, uGaze: m.gaze, uPupil: m.asleep ? PUPILS.Slit : m.puzzled ? PUPILS.Question : PUPILS.Bang, uIrisL: col('ffd21f', 1.15), uIrisR: col('ffd21f', 1.15), uTail: m.puzzled ? 2 : 1, uTailX: m.tail, uTime: time, uSS: this.slow > 1 ? 1 : 2, uTintA: [0, 0, 0], uTintB: job ? col('ffd21f', .85) : [0, 0, 0], ...arm, ...this.dress }
+      const head = m.head.slice() as typeof m.head, arm = job ? this.reach(meta, catAt, job) : {}, v = { ...COATS[this.coat as 'Ink'], ...rig, uHead: head, uLid: m.lids, uGaze: m.gaze, uPupil: m.asleep ? PUPILS.Slit : m.puzzled ? PUPILS.Question : PUPILS.Bang, uIrisL: col('ffd21f', 1.15), uIrisR: col('ffd21f', 1.15), uTail: m.puzzled ? 2 : 1, uTailX: m.tail, uTime: time, uSS: this.tier || this.slow > 1 ? 1 : 2, uTintA: [0, 0, 0], uTintB: job ? col('ffd21f', .85) : [0, 0, 0], ...arm, ...this.dress }
       if (job) { head[1] += .10 * Math.min(1, job.flash) - .05 * (1 - Math.min(1, job.flash)); if (job.flash > .55) v.uLid = [.62, .62, .04, .4] }
       set(gl, who, { ...v, uCamM: 0, uCamO: ps.at, uLens: meta.lens, uView: [ROOM_W, ROOM_H], uBall: ps.ball }); gl.uniformMatrix3fv(who.u.uCamM[0], false, ps.cam); gl.drawArrays(gl.TRIANGLES, 0, 3); acts[0] = ps.scale
       if (job) { const at = this.project(meta, catAt, this.iron(meta, catAt), foot); job.spray(at[0], at[1]); glare.splice(0, 3, at[0], at[1], .16 * (lv.hot ?? 0) + (this.quiet ? 0 : .9 * job.flash)) }

@@ -22,6 +22,7 @@ export function Ink() {
       <img className="sleeper" src={pictureOf(389, s.silent ? 'alarm' : 'asleep')} width={160} height={160} alt="A cat asleep behind the round window of a vault" />
       <div className="stubs">
         <section className="sheet"><h1>How it holds</h1>
+          <figure className="machine"><img src="/machine.webp" width={320} height={192} alt="A quantum computer: gold plates and loops of wire, hanging in a dark room" decoding="async" /></figure>
           <p>Your wallet signs with a curve. Somewhere behind the curve is one number, and whoever works it out can write your signature. Nobody can do that today. A big enough quantum computer could.</p>
           <p>A vault has no curve and no hidden number. Its signatures are made of hashes, and a hash is like mixing ink: easy to do, and there is no way back.</p>
           <Vat onStir={p => setPart(p)} /><p className="quiet">{part < 1 ? 'Stir it.' : 'Now separate it again. That is what a thief would have to do.'}</p>
@@ -30,6 +31,10 @@ export function Ink() {
           <div className="scale"><figure><Dots bytes={65} seed={7331} label="65 bytes drawn as dots, two thin lines" /><figcaption>Your wallet’s signature, 65 bytes</figcaption></figure><figure><Dots bytes={7856} seed={991} label="7,856 bytes drawn as dots, a large dense square" /><figcaption>A vault’s signature, 7,856 bytes</figcaption></figure></div>
           <p>The recipe is called SLH-DSA. The US standards office, NIST, published it as FIPS 205 in 2024 for exactly this purpose: signatures that still hold when the old ones do not. That is what people mean by post-quantum. The set we use is SHA2-128s.</p>
           <p>Ink has no built-in way to check such a signature, so we wrote a contract that does. Checking one takes roughly 760,000 gas, about as much as a handful of token swaps.</p>
+        </section>
+        <section className="sheet"><h2>The seal on your pass</h2>
+          <p>The <a {...to('/list')}>night shift pass</a> carries a small version of the same idea. Your browser rolls 512 secrets and hashes every one. Then your name decides, bit by bit, which 256 of them are shown. Those are the dots.</p>
+          <p>Anybody can hash the dots and see that they fit. Nobody can sign another name with them, because the other half is thrown away. Leslie Lamport described it in 1979, and SLH-DSA grew out of it. It works once, which is enough for a pass.</p>
         </section>
         <section className="sheet"><h2>What happens to your cat</h2>
           <ol className="steps">

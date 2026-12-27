@@ -1,0 +1,37 @@
+// Runs the worker against a real SQLite file: node list/test.mjs (Node 22.5 or newer)
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
+import assert from 'node:assert/strict'
+import worker, { keccak, post, signer } from './worker.js'
+const need = createRequire(new URL('../site/package.json', import.meta.url)), { keccak256, toHex } = need('viem'), { privateKeyToAccount, generatePrivateKey } = need('viem/accounts')
+for (const n of [0, 1, 135, 136, 137, 300]) { const b = new Uint8Array(n).map((_, i) => i * 7); assert.equal(toHex(keccak(b)), keccak256(b)) }
+for (let i = 0; i < 40; i++) { const a = privateKeyToAccount(generatePrivateKey()), m = 'Q!NK ş ' + i, s = await a.signMessage({ message: m }); assert.equal(signer(m, s), a.address.toLowerCase()); assert.notEqual(signer(m + '.', s), a.address.toLowerCase()) }
+assert.equal(signer('x', '0x' + '00'.repeat(65)), null); assert.equal(post('https://x.com.evil.io/a/status/12345'), null); assert.equal(post('twitter.com/Abc/status/12345?s=20').url, 'https://x.com/Abc/status/12345')
+
+const sql = new DatabaseSync(':memory:'); sql.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'))
+const made = (q, a = []) => ({ bind: (...b) => made(q, b), run: async () => sql.prepare(q).all(...a), all: async () => ({ results: sql.prepare(q).all(...a) }), first: async () => sql.prepare(q).get(...a) ?? null })
+const DB = { prepare: q => made(q), batch: async l => { sql.exec('BEGIN'); try { const o = []; for (const s of l) o.push(await s.all()); sql.exec('COMMIT'); return o } catch (e) { sql.exec('ROLLBACK'); throw e } } }
+const env = { DB, SALT: 's', SITES: 'https://q.test', CODE: createHash('sha256').update('open-sesame').digest('hex') }
+const ask = async (at, b, { token, origin = 'https://q.test', ip = '1.1.1.1' } = {}) => { const [m, p] = at.split(' '), r = await worker.fetch(new Request('https://w.test' + p, { method: m, headers: { Origin: origin, 'CF-Connecting-IP': ip, ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: m === 'POST' ? JSON.stringify(b ?? {}) : undefined }), env), j = await r.json(); return j.error ?? j }
+const row = (h, w, k, over = {}) => ({ handle: '@' + h, wallet: '0x' + w.repeat(40), quote: `https://x.com/${h}/status/9000${k}1`, reply: `https://x.com/${h}/status/9000${k}2?s=20`, seal: 'ABCDEF01', ...over })
+
+assert.equal((await ask('GET /state')).open, false); assert.equal(await ask('POST /join', row('ann', 'a', 1)), 'shut')
+for (const at of ['GET /admin/list', 'GET /admin/settings', 'POST /admin/mark', 'POST /admin/remove', 'POST /admin/settings', 'POST /admin/admins']) { assert.equal(await ask(at), 'door'); assert.equal(await ask(at, {}, { token: 'f'.repeat(64) }), 'door') }
+assert.equal(await ask('POST /admin/code', { code: 'nope' }), 'code'); assert.equal(await ask('POST /admin/code', { code: 'open-sesame' }, { origin: 'https://evil.test' }), 'site')
+let token = (await ask('POST /admin/code', { code: 'open-sesame' })).token
+assert.equal(await ask('POST /admin/settings', { open: true }, { token }), 'post'); assert.equal(await ask('POST /admin/settings', { post: 'https://evil.io' }, { token }), 'post')
+await ask('POST /admin/settings', { post: 'https://x.com/Qinknft/status/800000', open: true }, { token }); assert.deepEqual(await ask('GET /state'), { open: true, post: 'https://x.com/Qinknft/status/800000', count: 0 })
+assert.deepEqual(await ask('POST /join', row('ann', 'a', 1)), { number: 1 })
+for (const [b, e] of [[row('ANN', 'b', 2), 'handle-taken'], [row('bob', 'a', 2), 'wallet-taken'], [row('bob', 'b', 2, { quote: 'https://x.com/ann/status/9000' }), 'quote'], [row('bob', 'b', 2, { quote: 'https://x.com/ann/status/90001' }), 'quote-other'], [row('bob', 'b', 2, { reply: 'https://x.com/bob/status/900021' }), 'same'], [row('bob', '0', 2), 'wallet'], [row('bo b', 'b', 2), 'handle'], [row('bob', 'b', 2, { seal: '<b>' }), 'seal']]) assert.equal(await ask('POST /join', b), e)
+assert.deepEqual(await ask('POST /join', row('bob', 'b', 2)), { number: 2 }); assert.deepEqual(await ask('POST /mine', { handle: 'Ann', wallet: '0x' + 'A'.repeat(40) }), { number: 1, state: 'new' }); assert.equal(await ask('POST /mine', { handle: 'ann', wallet: '0x' + 'b'.repeat(40) }), 'nobody')
+for (let i = 0; i < 62; i++) await ask('POST /join', {}, { ip: '2.2.2.2' }); assert.equal(await ask('POST /join', row('cat', 'c', 3), { ip: '2.2.2.2' }), 'slow')
+await ask('POST /admin/mark', { ids: [1], state: 'yes' }, { token }); assert.deepEqual((await ask('GET /admin/list?state=yes', null, { token })).rows.map(r => r.handle), ['ann']); assert.equal((await ask('GET /admin/list?find=%25', null, { token })).rows.length, 0); assert.equal((await ask('GET /admin/list?find=BOB', null, { token })).rows.length, 1)
+// the first wallet kills the code
+const a = privateKeyToAccount(generatePrivateKey()), z = privateKeyToAccount(generatePrivateKey()), prove = async w => { const n = await ask('POST /admin/nonce'); return { nonce: n.nonce, wallet: w.address, sig: await w.signMessage({ message: n.message }) } }
+assert.equal(await ask('POST /admin/wallet', await prove(a)), 'stranger'); assert.equal(await ask('POST /admin/admins', { wallet: z.address }, { token }), 'sign-first')
+const p = await prove(a), old = token; token = (await ask('POST /admin/admins', p, { token })).token; assert.equal(await ask('POST /admin/wallet', p), 'stale'); assert.equal(await ask('GET /admin/list', null, { token: old }), 'door'); assert.equal(await ask('POST /admin/code', { code: 'open-sesame' }), 'code-off')
+await ask('POST /admin/admins', { wallet: z.address }, { token }); const zt = (await ask('POST /admin/wallet', await prove(z))).token; assert.ok(zt); assert.equal(await ask('POST /admin/admins', { wallet: a.address, remove: true }, { token }), 'yourself'); await ask('POST /admin/admins', { wallet: z.address, remove: true }, { token }); assert.equal(await ask('GET /admin/list', null, { token: zt }), 'door')
+assert.equal(await ask('POST /admin/wallet', { ...(await prove(z)), wallet: a.address }), 'signature'); await ask('POST /admin/remove', { id: 2 }, { token }); assert.equal((await ask('GET /state')).count, 1); await ask('POST /admin/leave', {}, { token }); assert.equal(await ask('GET /admin/settings', null, { token }), 'door')
+console.log('the list holds')

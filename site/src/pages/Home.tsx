@@ -3,6 +3,7 @@ import { pictureOf } from '../cats/Portrait'
 import { CATS, LINKS } from '../config'
 import { DOORS } from '../doors'
 import { Doors } from '../ui/Doors'
+import { useList } from '../list/api'
 import { useBuilding, useLift } from '../ui/Stage'
 import { to } from '../ui/route'
 import type { Status } from '../status'
@@ -16,13 +17,14 @@ const FLOORS = [['attic', 'Attic'], ['wall', 'Poster room'], ['press', 'Press ro
 const Room = ({ id, children }: { id: string; children: ReactNode }) => <section className="room" id={id}><div><div className="sheet">{children}</div></div></section>
 /** What the poster room does while a sheet is being read: which lights lead, and what the cat is looking at. */
 const SCENES: Record<string, { mood: Record<string, number>; interest: [number, number] | null; aside: number }> = {
+  two: { mood: { lamp: .6, moon: 1.5 }, interest: [1, -.2], aside: 0 },
   what: { mood: {}, interest: null, aside: 0 },
   before: { mood: { lamp: .34, amb: .75, moon: 1.5, old: 1.9 }, interest: [-1, -.05], aside: -70 },
   doors: { mood: { old: .45, moon: .8 }, interest: null, aside: 46 },
 }
 
 export function Home({ status, preview, onAlarm }: { status: Status; preview: boolean; onAlarm: (on: boolean) => void }) {
-  const b = useBuilding(), { floor, bar } = useLift(b), { minted, bounty, silent } = status
+  const b = useBuilding(), { floor, bar } = useLift(b), { minted, bounty, silent } = status, list = Boolean(useList().open)
   const ride = (id: string) => (e: { preventDefault(): void }) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }
   useEffect(() => () => onAlarm(false), [])
   useEffect(() => { if (b) void b.hang(roomAt('press'), handful().map(n => pictureOf(n, silent ? 'alarm' : 'awake'))) }, [b, silent])
@@ -40,19 +42,26 @@ export function Home({ status, preview, onAlarm }: { status: Status; preview: bo
         {FLOORS.map(([id, name], i) => <li key={id}>{i === 0 && <i ref={bar} />}<a href={'#' + id} onClick={ride(id)} aria-current={floor === i ? 'true' : undefined}><b>{FLOORS.length - i}</b>{name}</a></li>)}
       </ol>
       <Room id="attic">
-        <h1>3,333 cats made of ink</h1>
-        <p>Each one can open a vault that a stolen wallet key cannot.</p>
+        <h1>Post-quantum cats</h1>
+        <p>3,333 of them, made of ink and living on Ink. Each one opens a vault for the day a quantum computer can sign with your wallet.</p>
         <div className="do">
-          {DOORS.mint ? <a className="btn wide" href={LINKS.opensea}>Mint on OpenSea</a> : DOORS.list ? <a className="btn wide" {...to('/list')}>Get on the list</a> : <a className="btn wide" href="#wall" onClick={ride('wall')}>What is this?</a>}
-          <a className="btn line" {...to('/cats')}>Meet the cats</a>
+          {DOORS.mint ? <a className="btn wide" href={LINKS.opensea}>Mint on OpenSea</a> : <a className="btn wide" {...to('/list')}>{list ? 'Join the night shift' : 'Night shift wanted'}</a>}
+          <a className="btn line" href="#wall" onClick={ride('wall')}>What is this?</a><a className="btn line" {...to('/cats')}>The cats</a>
         </div>
         <hr />
-        <dl>{minted === null || !DOORS.mint ? <><dt>Mint</dt><dd>Not open yet</dd></> : <><dt>Minted</dt><dd>{minted.toLocaleString('en')} of {CATS.toLocaleString('en')}</dd></>}{!DOORS.mint && !DOORS.list && <><dt><a {...to('/list')}>The list</a></dt><dd>Not open yet</dd></>}<dt>Chain</dt><dd>Ink</dd></dl>
+        <dl>{minted === null || !DOORS.mint ? <><dt>Mint</dt><dd>Not open yet</dd></> : <><dt>Minted</dt><dd>{minted.toLocaleString('en')} of {CATS.toLocaleString('en')}</dd></>}{!DOORS.mint && <><dt><a {...to('/list')}>The list</a></dt><dd>{list ? 'Open' : 'Opens on X'}</dd></>}<dt>Chain</dt><dd>Ink</dd></dl>
       </Room>
       <section className="room long" id="wall"><div>
+        <div className="sheet" data-scene="two">
+          <h2>Two things are being built</h2>
+          <figure className="machine"><img src="/machine.webp" width={320} height={192} alt="A quantum computer: gold plates and loops of wire, hanging in a dark room" loading="lazy" decoding="async" /></figure>
+          <p>One is a quantum computer big enough to work out a private key from a wallet that has signed before. Nobody has one today, and nobody knows the date.</p>
+          <p>The other is a vault that does not depend on that kind of key. A cat is building it, and this is its workshop.</p>
+          <div className="do"><a className="btn wide" {...to('/ink')}>How it holds</a></div>
+        </div>
         <div className="sheet" data-scene="what">
           <h2>What is Q!NK?</h2>
-          <p>A collection of 3,333 pixel cats, and a vault that every one of them can open.</p>
+          <p>A collection of 3,333 pixel cats on Ink, and a post-quantum vault that every one of them can open.</p>
           <ul className="states">{([['awake', 'Awake', 'In your wallet. Keep it or trade it.'], ['asleep', 'Asleep', 'In its vault, guarding what you put there.'], ['alarm', 'Alarmed', 'If wallet signatures are ever broken.']] as const).map(([e, name, text]) => <li key={e}><img src={pictureOf(389, e)} width={160} height={160} alt="" /><span><b>{name}</b>{text}</span></li>)}</ul>
           <p>The cats are ordinary NFTs. The vault is the new part. It does not listen to your wallet key. It listens to 24 words that you keep on paper.</p>
         </div>

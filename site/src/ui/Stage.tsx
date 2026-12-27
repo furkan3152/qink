@@ -6,21 +6,28 @@ const Ctx = createContext<Building | null>(null)
 export const useBuilding = () => useContext(Ctx)
 const phone = () => matchMedia('(max-width: 859px)').matches
 
+/** A small or thrifty machine starts with less, instead of finding out the hard way. */
+const weak = () => { const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } }; return n.connection?.saveData ? 2 : (n.deviceMemory ?? 8) <= 4 || (n.connection?.effectiveType ?? '4g') !== '4g' || (n.hardwareConcurrency ?? 8) <= 3 ? 1 : 0 }
+const goalOf = () => (location.pathname === '/' ? 0 : ROOMS.length - 1)
+
 /** Keeps the one canvas alive behind the page and hands it to everybody who wants to flip a switch. */
 export function Stage({ children, alarm, onHouse }: { children: ReactNode; alarm: boolean; onHouse: (b: Building | null) => void }) {
-  const box = useRef<HTMLDivElement>(null), [b, setB] = useState<Building | null>(null), [failed, fail] = useState(false)
-  useEffect(() => {
+  const box = useRef<HTMLDivElement>(null), [b, setB] = useState<Building | null>(null), [failed, fail] = useState(false), [drawn, setDrawn] = useState(false)
+  useEffect(() => { // the words and the still picture are painted first, the building is unpacked after that
+    let shut = () => {}, wait = 0; let raf = 0, gone = false; const go = () => { if (!gone && !raf) raf = requestAnimationFrame(() => { wait = window.setTimeout(() => { shut = begin() ?? shut }, 30) }) }, late = window.setTimeout(go, 1500); box.current!.querySelector('img')?.decode().then(go, go); return () => { gone = true; cancelAnimationFrame(raf); clearTimeout(wait); clearTimeout(late); shut() }
+  }, [])
+  const begin = () => {
     const el = box.current!, c = document.createElement('canvas'); let it: Building
     try { it = new Building(c) } catch { fail(true); return }
-    el.prepend(c); it.onFail = e => { console.warn(e.message); fail(true) }
+    el.prepend(c); it.onReady = () => setDrawn(true); it.tier = weak(); it.lift = goalOf(); it.onFail = e => { console.warn(e.message); fail(true) }
     const fit = () => { it.resize(el.clientWidth, el.clientHeight, phone() ? .5 : .355); document.documentElement.style.setProperty('--px', it.scale + 'px') }
     const seen = new ResizeObserver(fit); seen.observe(el); fit(); it.start(); setB(it); onHouse(it); if (import.meta.env.DEV) Object.assign(window, { b: it })
     const move = (e: PointerEvent) => { if (e.pointerType === 'touch' && e.type === 'pointerup') { it.pointer.x = -1; return } const r = el.getBoundingClientRect(); it.pointer.x = e.clientX - r.left; it.pointer.y = e.clientY - r.top }, out = () => { it.pointer.x = -1 }, knock = (e: PointerEvent) => { if (e.target instanceof Element && !e.target.closest('.sheet, .bar, .lift')) it.knock() }
     addEventListener('pointermove', move); addEventListener('pointerdown', move); addEventListener('pointerdown', knock); addEventListener('pointerup', move); document.documentElement.addEventListener('pointerleave', out)
     return () => { onHouse(null); seen.disconnect(); it.stop(); c.remove(); removeEventListener('pointermove', move); removeEventListener('pointerdown', move); removeEventListener('pointerdown', knock); removeEventListener('pointerup', move); document.documentElement.removeEventListener('pointerleave', out) }
-  }, [])
+  }
   useEffect(() => { if (b) b.alarm = alarm }, [b, alarm])
-  return <Ctx.Provider value={b}><div className="stage" ref={box}>{failed && <img className="cannot" src="/rooms/still.png" alt="" />}</div>{children}</Ctx.Provider>
+  return <Ctx.Provider value={b}><div className="stage" ref={box}>{(failed || !drawn) && <img className="cannot" src={`/rooms/still-${goalOf() ? 'works' : 'attic'}.webp`} alt="" />}</div>{children}</Ctx.Provider>
 }
 
 /** Rides the lift to one floor and stays there. */

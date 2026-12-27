@@ -55,7 +55,7 @@ export function Story() {
         </section>
         <section className="sheet"><h2>If you were on the FheCat waitlist</h2>
           <p>It does not carry over, and neither do the cats from the test. Q!NK starts from zero. We would rather tell you now than let you sit in front of another door.</p>
-          <p>{DOORS.list ? <>There is a new list, and it is open. <a {...to('/list')}>Put your name on it</a>.</> : <>There will be <a {...to('/list')}>a new list</a>. It is not open yet. When it opens, we will say so on X the same day.</>}</p>
+          <p>There is a new list. We call it <a {...to('/list')}>the night shift</a>, and it opens with a post on X.</p>
           <p>There is no mint link yet. If somebody sends you one, it is not ours. We never write to you first, and we never ask for your 24 words.</p>
         </section>
       </div>
