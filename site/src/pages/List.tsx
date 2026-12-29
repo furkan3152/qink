@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LINKS } from '../config'
 import { ask, refresh, Refused, useList } from '../list/api'
-import { CARD, drawPass, picture } from '../list/card'
+import { CARD, passFile } from '../list/card'
 import { press, type Pass } from '../list/seal'
 import { address, hasWallet } from '../list/wallet'
 import { useBuilding, useFloor } from '../ui/Stage'
@@ -97,8 +97,8 @@ function Press({ onPass }: { onPass: (p: Pass) => void }) {
 function Card({ pass }: { pass: Pass }) {
   const [pic, setPic] = useState<{ file: File; url: string } | null>(null), [note, say] = useState('')
   useEffect(() => {
-    let on = true, url = ''; setPic(null); say(''); const c = document.createElement('canvas')
-    drawPass(c, pass).then(() => picture(c)).then(p => { if (on) setPic({ file: new File([p], `qink-night-shift-${pass.handle}.png`, { type: 'image/png' }), url: url = URL.createObjectURL(p) }) }).catch(() => on && say('The picture did not load. Refresh the page.')); return () => { on = false; if (url) URL.revokeObjectURL(url) }
+    let on = true, url = ''; setPic(null); say('');
+    passFile(pass).then(p => { if (on) setPic({ file: new File([p], `qink-night-shift-${pass.handle}.png`, { type: 'image/png' }), url: url = URL.createObjectURL(p) }) }).catch(() => on && say('The picture did not load. Refresh the page.')); return () => { on = false; if (url) URL.revokeObjectURL(url) }
   }, [pass])
   const phone = matchMedia('(pointer: coarse)').matches, share = Boolean(phone && pic && navigator.canShare?.({ files: [pic.file] })), hold = 'Press and hold the pass above, then save the picture. If that does nothing, take a screenshot, or open qinks.app/list in Safari or Chrome.'
   const down = () => { const a = document.createElement('a'); a.href = pic!.url; a.download = pic!.file.name; a.click(); say(phone ? `Not in your photos? ${hold}` : 'It is in your downloads. Attach it to your quote.') }

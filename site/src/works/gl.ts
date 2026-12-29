@@ -4,7 +4,7 @@ export { setUniforms } from '../../../art/lib/engine.js'
 
 let table: Promise<Uint8Array> | undefined
 /** The table of inks is worked out beforehand, see scripts/table.mjs: a phone would need seconds for it. */
-const inks = () => (table ??= fetch('/rooms/inks.bin').then(async r => { const b = new Uint8Array(await r.arrayBuffer()); if (!r.ok || b.length !== 131072) throw new Error('no table'); return b }).catch(() => buildLut(32) as Uint8Array))
+const inks = () => (table ??= fetch(dated('/rooms/inks.txt')).then(async r => { const s = await r.text(), b = new Uint8Array(131072).fill(255); if (!r.ok || s.length !== 131072) throw new Error('no table'); for (let i = 0; i < 131072; i += 4) { b[i] = s.charCodeAt(i) - 35; b[i + 1] = s.charCodeAt(i + 1) - 35; b[i + 2] = (s.charCodeAt(i + 2) - 35) * 16 + s.charCodeAt(i + 3) - 35 } return b }).catch(() => buildLut(32) as Uint8Array))
 /** Palette textures that are empty at first. `ready()` says when they can be used. */
 export function palette(gl: WebGL2RenderingContext) {
   const { lut, pal } = paletteTextures(gl, new Uint8Array(131072)); let full = false
@@ -12,8 +12,18 @@ export function palette(gl: WebGL2RenderingContext) {
   return { lut, pal, ready: () => full }
 }
 
-const files = import.meta.glob('../../../art/glsl/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-export const parts: Record<string, string> = Object.fromEntries(Object.entries(files).map(([k, v]) => [k.split('/').pop()!.replace('.glsl', ''), v]))
+import common from '../../../art/glsl/common.glsl?raw'
+import floor from '../../../art/glsl/floor.glsl?raw'
+import room from '../../../art/glsl/room.glsl?raw'
+declare const __ROOMS__: string
+/** Address of a file in public/rooms, marked with its version. */
+export const dated = (url: string) => (url.startsWith('/rooms/') ? `${url}?v=${__ROOMS__}` : url)
+declare const __SMALL__: Record<string, unknown>
+const known = __SMALL__
+/** The little files about the rooms travel with the site, so that the pictures can be asked for at once. */
+export const small = async (url: string): Promise<unknown> => { const k = known[url]; return k ? structuredClone(k) : (await fetch(url)).json() }
+/** Shader sources. The rooms need only these; `shaders.ts` adds the cat and everything she wears. */
+export const parts: Record<string, string> = { common, floor, room }
 
 const HEAD = '#version 300 es\nprecision highp float;precision highp int;\n'
 const VS = '#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
@@ -53,7 +63,7 @@ export function sampler(gl: GL, filter: number = gl.NEAREST, target: number = gl
 }
 export async function picture(url: string): Promise<ImageBitmap> {
   for (let n = 0; ; n++) try {
-    const r = await fetch(url); if (!r.ok) throw new Error(`${url} ${r.status}`)
+    const r = await fetch(dated(url)); if (!r.ok) throw new Error(`${url} ${r.status}`)
     return await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
   } catch (e) { if (n === 2) throw e; await new Promise(f => setTimeout(f, 400 * (n + 1))) } // a phone short of memory sometimes gives up on the first try
 }

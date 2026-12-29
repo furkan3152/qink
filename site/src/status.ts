@@ -6,7 +6,7 @@ let now: Status = { minted: null, dry: false, shift: 0, dryBlock: 0, silent: fal
 const heard = new Set<() => void>()
 async function ask() {
   if (!isLive || Date.now() - asked < 45_000) return; asked = Date.now()
-  try { now = { ...now, ...(await (await import('./vault/live')).status()) }; heard.forEach(f => f()) } catch (e) { console.warn('The chain did not answer', e) }
+  try { now = { ...now, ...(await (await import('./chain')).status()) }; heard.forEach(f => f()) } catch (e) { console.warn('The chain did not answer', e) }
 }
 export const useStatus = () => useSyncExternalStore(f => { heard.add(f); void ask(); const i = setInterval(ask, 60_000); return () => { heard.delete(f); clearInterval(i) } }, () => now)
 /** Picture number of a cat, or 0 while the cats are still wet. */

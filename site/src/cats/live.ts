@@ -1,3 +1,4 @@
+import '../works/shaders'
 import { fixedOf, settle, whiskers } from '../../../art/lib/engine.js'
 import { edition } from '../../../art/lib/editions.js'
 import { toUniforms } from '../../../art/lib/spec.js'

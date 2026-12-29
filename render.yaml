@@ -7,5 +7,24 @@ services:
     rootDir: site
     buildCommand: npm ci && npm run build && cp dist/index.html dist/404.html
     staticPublishPath: dist
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /rooms/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+      - path: /cats/awake/*
+        name: Cache-Control
+        value: public, max-age=604800
+      - path: /cats/asleep/*
+        name: Cache-Control
+        value: public, max-age=604800
+      - path: /cats/alarm/*
+        name: Cache-Control
+        value: public, max-age=604800
+      - path: /*.webp
+        name: Cache-Control
+        value: public, max-age=86400
     domains:
       - qinks.app

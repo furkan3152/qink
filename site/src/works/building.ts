@@ -1,14 +1,14 @@
 import { whiskersIn } from './whiskers'
-import { BARE, parts, type GL, type Program, palette, picture, program, sampler, set, settle, source, texture } from './gl'
+import { BARE, small, parts, type GL, type Program, palette, picture, program, sampler, set, settle, source, texture } from './gl'
 import { COATS, L, PUPILS } from '../../../art/lib/look.js'
 import { FLOOR_H, ROOM_H, ROOM_W, ROOMS, type Room, type Vec3 } from './rooms'
 import { Mind } from './mind'
-import { Cast } from './cast'
+import { Cast, forget } from './cast'
 import { Smith } from './smith'
 
 type Meta = { lights: Record<string, number>; cam: number[]; lens: number; slots: number; cat?: number[]; bird?: number[]; cushion?: number[]; anvil?: number[] }
 type View = { tex: Record<string, WebGLTexture>; lights: WebGLTexture[] }
-type Loaded = View & { room: Room; meta: Meta; doors: (View | undefined)[]; slots?: WebGLTexture; slotsOn: number; hung?: number; drawn?: Drawn; cast?: Cast }
+type Loaded = View & { room: Room; meta: Meta; doors: (View | undefined)[]; slots?: WebGLTexture; slotsOn: number; /** Fetches the room with one more plate on the ring. */ next?: (n: number) => Promise<View>; hung?: number; drawn?: Drawn; cast?: Cast }
 /** The cat and the bird as they were drawn last. They cost ten times as much as the room, so they are kept and used again. */
 type Drawn = { tex: WebGLTexture[]; at: number; acts: number[]; wh: Float32Array }
 type Pose = { cam: Float32Array; at: Vec3; ball: number[]; scale: number; box: [number, number, number, number] }
@@ -47,14 +47,23 @@ export class Building {
 
   /** `easy` puts the cat in from drawings made beforehand. Nothing heavy is asked of the machine, not even a compiler. */
   constructor(private canvas: HTMLCanvasElement, private easy = false, private base = '/rooms/') {
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' })
-    if (!gl || !gl.getExtension('EXT_color_buffer_float')) throw new Error('This browser cannot draw the building')
+    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' })
+    if (!gl || (!easy && !gl.getExtension('EXT_color_buffer_float'))) throw new Error('This browser cannot draw the building')
     this.gl = gl; this.quiet = matchMedia('(prefers-reduced-motion: reduce)').matches
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.stop() })
-    canvas.addEventListener('webglcontextrestored', () => { this.rooms = []; this.asked.clear(); this.tape = null; this.setup(); this.start() })
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.life++; cancelAnimationFrame(this.raf) })
+    canvas.addEventListener('webglcontextrestored', () => { this.rooms = []; this.asked.clear(); this.tape = null; forget(this.gl); this.setup(); if (!this.dead) this.start(); for (const [i, urls] of this.hung) void this.hang(i, urls) })
     this.setup()
   }
   private inked = () => false
+  /** Goes up when the machine takes the canvas away, so that work begun before that is dropped. */
+  private life = 0; private hung = new Map<number, string[]>(); private taken = 0
+  /** Everything for the graphics card goes one piece a frame, and rooms out of sight wait until the finger rests. */
+  private async turn(i: number, life: number) {
+    for (;;) {
+      const t = await new Promise<number>(requestAnimationFrame); if (life !== this.life) throw new Error('The canvas was taken away')
+      if (t === this.taken || (this.born && i !== Math.round(this.lift) && performance.now() - this.hurry < 180)) continue; this.taken = t; return
+    }
+  }
   private actors() {
     const gl = this.gl; return {
       cat: program(gl, settle(source('actor', BARE), { uHat: 0, uNeck: 0, uFace: 0, uMouth: 0, uPose: 1, uJob: 0, uCoat: COATS[this.coat as 'Ink'].uCoat })),
@@ -67,8 +76,8 @@ export class Building {
     const p = palette(gl); this.lut = p.lut; this.pal = p.pal; this.inked = p.ready
     this.progs = {
       room: program(gl, source('room').replace('ivec2(640,300)', `ivec2(${ROOM_W},${ROOM_H})`).replace('DRAWN=false', `DRAWN=${this.easy}`)), floor: program(gl, source('floor')),
-      ...(this.easy ? {} : this.actors()),
     }
+    if (!this.easy) void import('./shaders').then(() => Object.assign(this.progs, this.actors()))
     this.fb = gl.createFramebuffer()!
     this.blank = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, this.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); sampler(gl)
     this.blankSlots = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.blankSlots); gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.SRGB8_ALPHA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); sampler(gl, gl.NEAREST, gl.TEXTURE_2D_ARRAY)
@@ -84,25 +93,30 @@ export class Building {
 
   private async load(i: number) {
     if (this.asked.has(i) || !ROOMS[i]) return; this.asked.add(i)
-    const room = ROOMS[i], at = this.base + room.id, gl = this.gl
+    const room = ROOMS[i], at = this.base + room.id, gl = this.gl, life = this.life
     try {
-      const meta: Meta = await (await fetch(at + '.json')).json(); if (meta.bird && room.bird) meta.bird[3] = room.bird
+      const meta: Meta = await small(at + '.json') as Meta; if (meta.bird && room.bird) meta.bird[3] = room.bird
       const names = [...room.lights.map(l => '-' + l), '-data', '-normal', '-albedo', ...(meta.slots ? ['-uv'] : [])], k = room.lights.length
-      const view = async (at: string): Promise<View> => { const got = await Promise.all(names.map(n => picture(`${at}${n}.webp`))), t: WebGLTexture[] = []; for (const p of got) { if (this.born) await new Promise(r => setTimeout(r, 12)); t.push(texture(gl, p)) } return { lights: t.slice(0, k), tex: { data: t[k], normal: t[k + 1], albedo: t[k + 2], uv: t[k + 3] } } }
-      const [seen, cast] = await Promise.all([view(at), this.easy && room.id !== 'cellar' ? this.unpack(at) : undefined]), r: Loaded = { room, meta, ...seen, cast, doors: [], slotsOn: 0 }; this.rooms[i] = r
+      const view = async (at: string): Promise<View> => { const got = await Promise.all(names.map(n => picture(`${at}${n}.webp`))), t: WebGLTexture[] = []; for (const p of got) { await this.turn(i, life); t.push(texture(gl, p)); p.close() } return { lights: t.slice(0, k), tex: { data: t[k], normal: t[k + 1], albedo: t[k + 2], uv: t[k + 3] } } }
+      const [seen, cast] = await Promise.all([view(at), this.easy && room.id !== 'cellar' ? this.unpack(at, i) : undefined]), r: Loaded = { room, meta, ...seen, cast, doors: [], slotsOn: 0 }; this.rooms[i] = r; if (this.easy && room.id === 'works') { r.next = n => view(this.base + room.door![n]); return }
       // the widest first, so that there is something to show if the door has to open early. The ring goes up in order
       for (const n of room.door?.map((_, n) => n).sort((a, b) => (room.id === 'works' ? 0 : (b === room.door!.length - 1 ? 1 : 0) - (a === room.door!.length - 1 ? 1 : 0))) ?? []) if (!this.tier || n % 3 === 1) r.doors[n] = await view(this.base + room.door![n])
-    } catch (e) { this.asked.delete(i); console.warn(e) }
+    } catch (e) { if (life === this.life) { this.asked.delete(i); console.warn(e) } }
   }
   /** The drawings of the cat for one room, a sheet at a time so that the page never waits for them. */
-  private async unpack(at: string) {
-    const data = await (await fetch(at + '-cast.json')).json(), got = await Promise.all(Array.from({ length: data.pages }, (_, n) => ['a', 'b'].map(k => picture(`${at}-cast-${n}${k}.webp`))).flat()), t: WebGLTexture[] = []
-    for (const p of got) { if (this.born) await new Promise(r => setTimeout(r, 30)); t.push(texture(this.gl, p)); p.close() } return new Cast(this.gl, data, t)
+  private async unpack(at: string, i: number) {
+    const life = this.life, data = await small(at + '-cast.json') as ConstructorParameters<typeof Cast>[1], gl = this.gl, page = async (n: number) => { const t: WebGLTexture[] = []; for (const p of await Promise.all(['a', 'b'].map(k => picture(`${at}-cast-${n}${k}.webp`)))) { await this.turn(i, life); t.push(texture(gl, p)); p.close() } return t }
+    const cast = new Cast(gl, data, await page(0)) // she sits on the first sheet, the hammer comes after her
+    void (async () => { for (let n = 1; n < data.pages; n++) cast.pages.push(...await page(n)); cast.full = true })().catch(e => console.warn(e)); return cast
   }
   /** Hangs pictures on the lines of a room. */
   async hang(i: number, urls: string[]) {
-    const got = (await Promise.allSettled(urls.map(picture))).flatMap(r => (r.status === 'fulfilled' ? [r.value] : [])); if (!got.length) return; const pics = urls.map((_, n) => got[n % got.length]); while (!this.rooms[i]) { if (this.dead) return; await new Promise(r => setTimeout(r, 120)) }
-    const t = this.sheets(pics[0].width, pics.length); for (const [n, p] of pics.entries()) { this.print(t, n, p); await new Promise(r => setTimeout(r, 30)) } this.gl.bindTexture(this.gl.TEXTURE_2D_ARRAY, t); this.gl.generateMipmap(this.gl.TEXTURE_2D_ARRAY); this.rooms[i]!.slots = t
+    this.hung.set(i, urls); const life = this.life, old = () => life !== this.life || this.hung.get(i) !== urls
+    while (!this.rooms[i]) { if (old()) return; await new Promise(r => setTimeout(r, 120)) }
+    const got = (await Promise.allSettled(urls.map(picture))).flatMap(r => (r.status === 'fulfilled' ? [r.value] : [])); if (!got.length) return; const pics = urls.map((_, n) => got[n % got.length]);
+    const gl = this.gl; let t: WebGLTexture | undefined
+    try { for (const [n, p] of pics.entries()) { await this.turn(i, life); t ??= this.sheets(p.width, pics.length); this.print(t, n, p) } await this.turn(i, life) } catch { return } finally { got.forEach(p => p.close()) }
+    if (old()) { gl.deleteTexture(t!); return } gl.bindTexture(gl.TEXTURE_2D_ARRAY, t!); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); const r = this.rooms[i]!; if (r.slots) gl.deleteTexture(r.slots); r.slots = t
   }
 
   private sheets(s: number, n: number) {
@@ -115,9 +129,9 @@ export class Building {
   private tape: { c: HTMLCanvasElement; g: CanvasRenderingContext2D; x: number; y: number; at: number; t?: WebGLTexture } | null = null
   /** The strip on the desk records the bird. When it stops, the pen draws a straight line. */
   private record(r: Loaded, t: number) {
-    const W = 256; if (!this.tape) { const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d')!; g.fillStyle = '#efe3c4'; g.fillRect(0, 0, W, W); this.tape = { c, g, x: 0, y: W / 2, at: 0 }; for (let i = 0; i < 128; i++) this.pen(i * .11, i % 41 < 22 ? 1 : 0) }
+    const W = 256; if (!this.tape) { const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d', { willReadFrequently: true })!; g.fillStyle = '#efe3c4'; g.fillRect(0, 0, W, W); this.tape = { c, g, x: 0, y: W / 2, at: 0 }; for (let i = 0; i < 128; i++) this.pen(i * .11, i % 41 < 22 ? 1 : 0) }
     const p = this.tape; if (!r.slots || !p.t) { p.t = this.sheets(W, 1); r.slots = p.t; p.at = 0 }
-    if (t - p.at < 90) return; p.at = t; if (!this.quiet) this.pen(t / 1000, this.bird.sing * (1 - this.bird.silent)); this.print(p.t, 0, p.c); this.gl.generateMipmap(this.gl.TEXTURE_2D_ARRAY)
+    if (t - p.at < 90 || (p.at && t - this.hurry < 180)) return; p.at = t; if (!this.quiet) this.pen(t / 1000, this.bird.sing * (1 - this.bird.silent)); this.print(p.t, 0, p.c); this.gl.generateMipmap(this.gl.TEXTURE_2D_ARRAY)
   }
   private pen(s: number, loud: number) { // two columns of paper per call; the paper is stretched four times on the desk
     const { c, g } = this.tape!, W = c.width, to = W / 2 + loud * W * .36 * Math.sin(s * 23) * (.45 + .55 * Math.sin(s * 5.1) ** 2); g.globalCompositeOperation = 'copy'; g.drawImage(c, -3, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#efe3c4'; g.fillRect(W - 3, 0, 3, W)
@@ -128,10 +142,15 @@ export class Building {
   tier = 0
   /** Measures how fast this machine really is, and asks for less when it struggles. */
   private pace(t: number) {
-    const d = t - this.seen; this.seen = t; if (!this.born || d > 900 || t - this.born < 1500) return; if (this.drew) this.gap = mix(this.gap, d, .12); this.drew = false; this.calm = this.gap > 42 ? this.calm + d : 0
+    const d = t - this.seen; this.seen = t
+    if (this.easy) { if (this.drew && this.rode && d < 300) this.gap = mix(this.gap, d, .12); this.drew = false; if (this.gap > 27) { this.half = t + 3000; this.gap = 17 } return }
+    if (!this.born || d > 900 || t - this.born < 1500) return; if (this.drew) this.gap = mix(this.gap, d, .12); this.drew = false; this.calm = this.gap > 42 ? this.calm + d : 0
     if (this.calm > 1400 && this.tier < 3) { this.tier++; this.calm = 0; this.gap = 24 }
   }
-  private drew = false
+  private drew = false; private rode = false; /** Until then every second picture is left out while the lift moves. */ private half = 0
+  /** Which room the lift is on its way to, and whether it may stop at the ones around it. */
+  bound: number | null = null; roams = false
+  get ready() { return this.born > 0 }
   start() { this.dead = false; this.started = true; this.load(clamp(Math.round(this.lift), 0, ROOMS.length - 1)); cancelAnimationFrame(this.raf); const step = (t: number) => { this.raf = requestAnimationFrame(step); if (!document.hidden) try { this.pace(t); this.frame(t) } catch (e) { this.stop(); this.onFail(e as Error) } }; this.raf = requestAnimationFrame(step) }
   stop() { this.dead = true; cancelAnimationFrame(this.raf) }
 
@@ -178,7 +197,7 @@ export class Building {
   private live(dt: number, near: number) {
     const ease = (v: number, to: number, s: number) => (this.quiet ? to : Math.abs(to - v) < .004 ? to : mix(v, to, 1 - Math.exp(-dt * s)))
     this.red = ease(this.red, this.alarm ? 1 : 0, 3); this.door = ease(this.door, this.doorTo, 2.2); this.mind.asleep = this.asleep && ROOMS[near].id === 'cellar'; this.mind.alert = this.alarm; this.side = ease(this.side, this.aside, 1.6); for (const k in { ...this.dim, ...this.mood }) this.dim[k] = ease(this.dim[k] ?? 1, this.mood[k] ?? 1, 2.4)
-    if (ROOMS[near].id === 'works' && this.rooms[near] && (this.easy || this.progs.smith?.ready())) this.smith.tick(dt, this.quiet); this.lit = ease(this.lit, this.smith.all && this.smith.done ? 1 : 0, 1.2)
+    if (ROOMS[near].id === 'works' && this.rooms[near] && (this.rooms[near]!.cast?.full ?? this.progs.smith?.ready())) { this.smith.tick(dt, this.quiet); this.ahead(this.rooms[near]!) } this.lit = ease(this.lit, this.smith.all && this.smith.done ? 1 : 0, 1.2)
     const b = this.bird, here = ROOMS[near].id === 'canary'; b.silent = ease(b.silent, this.alarm ? 1 : 0, 2.5)
     if (here && !this.alarm) { this.rest -= dt; if (this.rest < 0) { this.song = this.song > 0 ? 0 : 1; this.rest = this.song ? 2.6 + Math.random() * 1.6 : 2.5 + Math.random() * 3; if (this.song) this.onSong?.() } } else this.song = 0
     b.sing = ease(b.sing, this.song, 7); this.dawn = ease(this.dawn, here && !this.alarm ? this.song : 0, this.song ? 1.5 : .8); b.hop = b.sing * Math.max(0, Math.sin(this.last / 90)) * .5
@@ -188,10 +207,10 @@ export class Building {
   /** The ring is closed and the light behind it comes up. */
   private lit = 0
   frame(t: number, force = false) {
-    const moving = this.lift !== this.was; if (!force && t - this.last < (this.tier > 2 ? (moving ? 90 : 700) : this.tier > 1 ? (moving ? 62 : 125) : this.tier || this.slow > 1 ? 62 : 31)) return; 
-    if (!this.easy && this.tier && !force && !moving && this.born && t - this.hurry < 180) return; this.was = this.lift; this.drew = true
+    const moving = this.lift !== this.was; if (!force && t - this.last < (this.easy ? (moving && t > this.half ? 0 : 31) : this.tier > 2 ? (moving ? 90 : 700) : this.tier > 1 ? (moving ? 62 : 125) : this.tier || this.slow > 1 ? 62 : 31)) return; 
+    if (!this.easy && this.tier && !force && !moving && this.born && t - this.hurry < 180) return; this.was = this.lift; this.drew = true; this.rode = moving
     const gl = this.gl, pr = this.progs, dt = Math.min(.1, (t - this.last) / 1000); this.last = t
-    const near = Math.round(this.lift); this.load(clamp(near, 0, ROOMS.length - 1)); if (this.born && t - this.born > 2500) { this.load(near + 1); this.load(near - 1) }
+    const near = Math.round(this.lift); if (this.bound !== null) this.load(this.bound); this.load(clamp(near, 0, ROOMS.length - 1)); if (this.roams && this.born && t - this.born > 2500) { this.load(near + 1); this.load(near - 1) }
     if (!this.inked() || !pr.room.ready() || !pr.floor.ready() || !(this.easy || pr.cat?.ready()) || (!this.born && !this.rooms[clamp(near, 0, ROOMS.length - 1)])) return
     if (!this.born) { this.born = this.quiet ? t - 9999 : t; this.onReady?.() }
     this.pointer.on = mix(this.pointer.on, this.pointer.x >= 0 ? 1 : 0, .15); this.mind.tick(dt, t / 1000, this.quiet); this.live(dt, clamp(near, 0, ROOMS.length - 1))
@@ -212,8 +231,17 @@ export class Building {
     const gl = this.gl, tex = [0, 1].map(() => { const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, ROOM_W, ROOM_H, 0, gl.RGBA, gl.HALF_FLOAT, null); sampler(gl); return t }); return { tex, at: -9999, acts: [0, 0, 0, 0, 0, 0, 0, 0], wh: new Float32Array(48) }
   }
   private bind(list: [string, WebGLTexture, number?][], prog: Program) { const gl = this.gl, u: Record<string, number> = {}; list.forEach(([n, t, target], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(target ?? gl.TEXTURE_2D, t); u[n] = i }); set(gl, prog, u) }
+  /** Only the pixels of this strip are worked out. */
+  private within(x: number, y: number, h: number) { const gl = this.gl; gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, ROOM_W, h); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST) }
   private drawFloor(ox: number, oy: number, t: number) {
-    const gl = this.gl, p = this.progs.floor; gl.useProgram(p.p); this.bind([['tL', this.lut], ['tP', this.pal]], p); set(gl, p, { uOrg: [ox, oy], uSize: [ROOM_W, FLOOR_H], uTime: t / 1000, uTone: [mix(.62, 1.1, this.red), mix(.5, .22, this.red), mix(.78, .22, this.red)] }); gl.drawArrays(gl.TRIANGLES, 0, 3)
+    const gl = this.gl, p = this.progs.floor; gl.useProgram(p.p); this.bind([['tL', this.lut], ['tP', this.pal]], p); set(gl, p, { uOrg: [ox, oy], uSize: [ROOM_W, FLOOR_H], uTime: t / 1000, uTone: [mix(.62, 1.1, this.red), mix(.5, .22, this.red), mix(.78, .22, this.red)] }); this.within(ox, oy, FLOOR_H)
+  }
+  private coming = false
+  /** One plate ahead of the hammer, and the rooms behind it are given back. A phone cannot hold nine of them. */
+  private ahead(r: Loaded) {
+    if (!r.next || this.coming) return; const at = this.quiet ? 5 : this.smith.up, n = this.quiet ? 4 : Math.min(at, this.smith.all - 1)
+    for (let k = 0; k < at - 1; k++) { const v = r.doors[k]; if (v && r.doors.slice(k + 1, at).some(Boolean)) { [...v.lights, ...Object.values(v.tex)].forEach(t => this.gl.deleteTexture(t ?? null)); r.doors[k] = undefined } }
+    if (!r.doors[n]) { this.coming = true; r.next(n).then(v => { r.doors[n] = v }, e => { console.warn(e); return new Promise(f => setTimeout(f, 4000)) }).finally(() => { this.coming = false }) }
   }
   /** The room as it looks with the door where it is now. */
   private view(r: Loaded): View { const n = r.room.id === 'works' ? this.quiet ? 5 : this.smith.up : Math.round(this.door * (r.room.door?.length ?? 0)); for (let k = n; k > 0; k--) if (r.doors[k - 1]) return r.doors[k - 1]!; return r }
@@ -251,7 +279,7 @@ export class Building {
     set(gl, pr.room, { ...Object.fromEntries([0, 1, 2, 3, 4].map(i => [`uW${i}`, room.lights[i] ? this.tint(room.lights[i]).map(v => v * lv[room.lights[i]]) : [0, 0, 0]])), uOrg: [ox, oy], uLens: meta.lens, uExp: room.exposure, uTime: this.quiet ? 0 : time, uSlotsOn: r.slotsOn, uRain: this.quiet ? 0 : room.rain, uCur: cur, uCurC: L('ffb050'), uWhC: this.easy ? [0, 0, 0] : this.whisker, uLitA: shine?.[0] ?? [0, 0, 0], uLitB: shine?.[1] ?? [0, 0, 0] })
     const fly = job?.trails(); set(gl, pr.room, { uGlare: glare, uSpN: fly?.n ?? 0 }); if (fly && pr.room.u.uSp) { gl.uniform4fv(pr.room.u.uSp[0], fly.at); gl.uniform1fv(pr.room.u.uSpK[0], fly.k) }
     if (pr.room.u.uCam3) gl.uniform4fv(pr.room.u.uCam3[0], cam); if (pr.room.u.uAct) gl.uniform4fv(pr.room.u.uAct[0], acts); if (pr.room.u.uWh) gl.uniform4fv(pr.room.u.uWh[0], cast.wh)
-    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    this.within(ox, oy, ROOM_H)
   }
   asleep = false
   /** What falls on the cat now, kept for the script that draws her beforehand. */

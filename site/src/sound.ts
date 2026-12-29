@@ -11,7 +11,8 @@ export class Sound {
     bed('attic', g => { hiss(g, 'bandpass', 2600, .4, .10); hiss(g, 'lowpass', 500, .3, .16); hum(g, 100, .010, 'sawtooth') }); bed('press', g => { hiss(g, 'lowpass', 260, .6, .20); hum(g, 55, .10) })
     bed('canary', g => { hiss(g, 'lowpass', 700, .3, .05); hum(g, 98, .012) }); bed('works', g => { hum(g, 41, .16); hiss(g, 'bandpass', 900, .5, .05); hiss(g, 'lowpass', 160, .8, .26) }); bed('cellar', g => { hum(g, 41, .20); hum(g, 61.5, .07); hiss(g, 'lowpass', 160, .8, .30) })
   }
-  play(on: boolean) { void this.c.resume(); this.out.gain.setTargetAtTime(on ? .7 : 0, this.c.currentTime, .25); clearInterval(this.timer); if (on) { this.timer = window.setInterval(() => this.tick(), 120); this.tick() } else setTimeout(() => { if (this.out.gain.value < .02) void this.c.suspend() }, 1500) }
+  private sleep = 0
+  play(on: boolean) { clearTimeout(this.sleep); if (on) void this.c.resume(); this.out.gain.setTargetAtTime(on ? .7 : 0, this.c.currentTime, .25); clearInterval(this.timer); if (on) { this.timer = window.setInterval(() => this.tick(), 120); this.tick() } else this.sleep = window.setTimeout(() => { if (this.out.gain.value < .02) void this.c.suspend() }, 1500) }
   private tick() {
     const b = this.b(), l = b && !b.dead ? b.lift : -9, t = this.c.currentTime; ROOMS.forEach((r, i) => this.beds[r.id]?.gain.setTargetAtTime(Math.max(0, 1 - Math.abs(l - i) * 1.3), t, .2)); if (!b) return; b.onSong = () => this.sing(); b.smith.onBlow = hard => this.clank(hard)
     const id = ROOMS[Math.round(l)]?.id; this.beat++; if (id === 'press' && this.beat % 7 === 0) { this.thud(68, .30); setTimeout(() => this.thud(140, .10), 260) } if (id === 'cellar' && Math.random() < .02) this.drip(); if (b.alarm && this.beat % 10 === 0) this.bell()

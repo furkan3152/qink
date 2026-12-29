@@ -1,20 +1,29 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import pages from './pages.json'
+import { Suspense, useEffect, useRef, useState } from 'react'
+import about from './pages.json'
 import { Home } from './pages/Home'
+import { DOORS } from './doors'
 import { useStatus } from './status'
 import { Mark } from './ui/Mark'
-import { to, useRoute } from './ui/route'
+import { later } from './ui/later'
+import { pages, to, useRoute, warm } from './ui/route'
 import { Stage } from './ui/Stage'
 import type { Sound } from './sound'
 import type { Building } from './works/building'
 
-const Vault = lazy(() => import('./pages/Vault').then(m => ({ default: m.Vault }))), Cats = lazy(() => import('./pages/Cats').then(m => ({ default: m.Cats }))), Cat = lazy(() => import('./pages/Cat').then(m => ({ default: m.Cat }))), Ink = lazy(() => import('./pages/Ink').then(m => ({ default: m.Ink }))), Story = lazy(() => import('./pages/Story').then(m => ({ default: m.Story }))), List = lazy(() => import('./pages/List').then(m => ({ default: m.List }))), Admin = lazy(() => import('./pages/Admin').then(m => ({ default: m.Admin }))), Desk = lazy(() => import('./pages/Desk').then(m => ({ default: m.Desk })))
+const Vault = later<object>(() => (DOORS.vaults || DOORS.practice ? import('./pages/Vault').then(m => m.Vault) : import('./pages/Shut').then(m => m.Site))), Cats = later<object>(() => import('./pages/Cats').then(m => m.Cats)), Cat = later(() => import('./pages/Cat').then(m => m.Cat)), Ink = later<object>(() => import('./pages/Ink').then(m => m.Ink))
+const Story = later<object>(() => import('./pages/Story').then(m => m.Story)), List = later<object>(() => import('./pages/List').then(m => m.List)), Admin = later<object>(() => import('./pages/Admin').then(m => m.Admin)), Desk = later<object>(() => import('./pages/Desk').then(m => m.Desk))
+const PAGES: Record<string, { warm(): Promise<void>; readonly here: boolean }> = { '/vault': Vault, '/cats': Cats, '/ink': Ink, '/fhecat': Story, '/list': List, '/admin': Admin, '/desk': Desk }
+pages(p => PAGES[p.replace(/(.)\/$/, '$1')] ?? (/^\/cats\/\d+\/?$/.test(p) ? Cat : null))
 
 export function App() {
   const path = useRoute().replace(/(.)\/$/, '$1'), s = useStatus(), [preview, setPreview] = useState(false), [loud, setLoud] = useState(false), sound = useRef<Sound | null>(null), house = useRef<Building | null>(null)
   const alarm = s.silent || preview, inside = path === '/' || path === '/vault' || path === '/list', cat = /^\/cats\/(\d+)$/.exec(path)
   useEffect(() => { document.documentElement.classList.toggle('alarm', alarm) }, [alarm])
-  useEffect(() => { if (!cat) document.title = (pages as Record<string, { title: string }>)[path]?.title ?? 'Q!NK' }, [path])
+  useEffect(() => { if (!cat) document.title = (about as Record<string, { title: string }>)[path]?.title ?? 'Q!NK' }, [path])
+  // the other pages come over while nothing else is going on
+  useEffect(() => { if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return; const t = setTimeout(() => ['/list', '/cats', '/cats/1', '/vault', '/ink', '/fhecat'].forEach(p => void warm(p)), 6000); return () => clearTimeout(t) }, [])
+  // it is quiet on the pages without a room, and while nobody is looking
+  useEffect(() => { const say = () => sound.current?.play(loud && inside && !document.hidden); say(); document.addEventListener('visibilitychange', say); return () => document.removeEventListener('visibilitychange', say) }, [loud, inside])
   const hear = async () => { const on = !loud; setLoud(on); if (!sound.current) sound.current = new (await import('./sound')).Sound(() => house.current); sound.current.play(on) }
   const here = (p: string) => (path === p || path.startsWith(p + '/') ? { 'aria-current': 'page' as const } : {})
   return (

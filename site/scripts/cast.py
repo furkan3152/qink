@@ -33,7 +33,7 @@ if count('blow'):
     l = [load(f'blow-{i}') for i in range(count('blow'))]; bb = seen(l); [put('blow', i, k, bb) for i, k in enumerate(l)]
 if count('bird'):
     l = [load(f'bird-{i}') for i in range(count('bird'))]; m = np.any([k[0][..., 3] > 0 for k in l], 0) & (np.indices((300, 640))[1] >= info['split']); [put('bird', i, k, box(m), m) for i, k in enumerate(l)]
-sheets, x, y, row, page = [], 0, 0, 0, 0; order = sorted(items, key=lambda i: -i['box'][3])
+sheets, x, y, row, page = [], 0, 0, 0, 0; order = sorted(items, key=lambda i: (i['kind'] == 'blow', -i['box'][3])) # what she needs first comes first
 for i in order:
     w, h = i['box'][2:]
     if x + w > S: x, y, row = 0, y + row, 0

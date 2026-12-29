@@ -1,7 +1,7 @@
-import { BaseError, formatEther, createPublicClient, createWalletClient, custom, decodeEventLog, defineChain, getAddress, http, isAddress, UserRejectedRequestError, type Address, type EIP1193Provider, type Hex } from 'viem'
+import { BaseError, createPublicClient, createWalletClient, custom, decodeEventLog, defineChain, getAddress, http, isAddress, UserRejectedRequestError, type Address, type EIP1193Provider, type Hex } from 'viem'
 import { ink } from 'viem/chains'
 import { CATS, LIVE } from '../config'
-import { CANARY, CATS_ABI, VAULT, VAULTS } from './abi'
+import { CATS_ABI, VAULT, VAULTS } from './abi'
 import { shelf, type Cellar, type VaultState } from './cellar'
 import { NOBODY, openingLetter, type Call } from './digests'
 
@@ -9,13 +9,6 @@ import { NOBODY, openingLetter, type Call } from './digests'
 const rpc = import.meta.env.VITE_RPC as string | undefined
 export const chain = rpc ? defineChain({ ...ink, id: Number(import.meta.env.VITE_CHAIN || 57073), rpcUrls: { default: { http: [rpc] } }, contracts: import.meta.env.VITE_MULTICALL === 'no' ? undefined : ink.contracts }) : ink
 export const reader = createPublicClient({ chain, transport: http(rpc, { batch: { batchSize: 100 } }) })
-
-export async function status() {
-  const cats = { address: LIVE.cats as Address, abi: CATS_ABI } as const, [minted, dry, shift, dryBlock, since, eth, vaults] = await Promise.all([
-    reader.readContract({ ...cats, functionName: 'totalSupply' }), reader.readContract({ ...cats, functionName: 'isDry' }), reader.readContract({ ...cats, functionName: 'shift' }), reader.readContract({ ...cats, functionName: 'dryBlock' }),
-    reader.readContract({ address: LIVE.canary as Address, abi: CANARY, functionName: 'silentSince' }), reader.getBalance({ address: LIVE.canary as Address }), reader.readContract({ address: LIVE.vaults as Address, abi: VAULTS, functionName: 'count' })])
-  return { minted: Number(minted), dry, shift: Number(shift), dryBlock: Number(dryBlock), silent: since > 0n, bounty: eth ? String(Number(Number(formatEther(eth)).toFixed(4))) : null, vaults: Number(vaults) }
-}
 
 type Announced = { info: { name: string; uuid: string }; provider: EIP1193Provider }
 const wallets: Announced[] = []

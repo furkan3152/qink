@@ -62,7 +62,7 @@ export function Home({ status, preview, onAlarm }: { status: Status; preview: bo
         <div className="sheet" data-scene="what">
           <h2>What is Q!NK?</h2>
           <p>A collection of 3,333 pixel cats on Ink, and a post-quantum vault that every one of them can open.</p>
-          <ul className="states">{([['awake', 'Awake', 'In your wallet. Keep it or trade it.'], ['asleep', 'Asleep', 'In its vault, guarding what you put there.'], ['alarm', 'Alarmed', 'If wallet signatures are ever broken.']] as const).map(([e, name, text]) => <li key={e}><img src={pictureOf(389, e)} width={160} height={160} alt="" /><span><b>{name}</b>{text}</span></li>)}</ul>
+          <ul className="states">{([['awake', 'Awake', 'In your wallet. Keep it or trade it.'], ['asleep', 'Asleep', 'In its vault, guarding what you put there.'], ['alarm', 'Alarmed', 'If wallet signatures are ever broken.']] as const).map(([e, name, text]) => <li key={e}><img src={pictureOf(389, e)} width={160} height={160} loading="lazy" decoding="async" alt="" /><span><b>{name}</b>{text}</span></li>)}</ul>
           <p>The cats are ordinary NFTs. The vault is the new part. It does not listen to your wallet key. It listens to 24 words that you keep on paper.</p>
         </div>
         <div className="sheet" data-scene="before">

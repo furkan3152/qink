@@ -3,6 +3,7 @@ import { encodeFunctionData, formatEther, getAddress, isAddress, parseEther, typ
 import { LINKS } from '../config'
 import { DOORS } from '../doors'
 import { Portrait } from '../cats/Portrait'
+import { Shut } from './Shut'
 import { useBuilding, useFloor } from '../ui/Stage'
 import { to } from '../ui/route'
 import { CATS_ABI, VAULT } from '../vault/abi'
@@ -63,14 +64,7 @@ export function Vault() {
     <p>Send a cat down with a new kind of key. The door it opens listens to that key and nothing else.</p>
     <div className="do"><button className="btn wide" onClick={() => enter(false, { on: 'pick' })} disabled={!!busy}>Bring a cat down</button><button className="btn line" onClick={() => enter(true, { on: 'pick' })}>Try it without a cat</button><button className="btn line" onClick={() => enter(false, { on: 'find' })}>I have a vault</button></div>
     <p className="quiet" style={{ marginTop: 18 }}>No outside audit yet. Start with one cat and nothing else.</p></>
-    : <>
-    <h1>Being built</h1>
-    <p>This is where your cat will open its vault. The ring goes up plate by plate, and the door is still leaning against the wall.</p>
-    <div className="do"><button className="btn wide" onClick={() => b?.knock()}>Lend a paw</button><a className="btn line" {...to('/ink')}>How it holds</a></div>
-    <hr />
-    <p>What you will do here, after the mint:</p>
-    <ol className="steps short"><li><b>Bring a cat.</b> One cat opens one vault.</li><li><b>Mix a key.</b> It becomes 24 words on paper.</li><li><b>Let it sleep.</b> The door listens to your words, not to your wallet.</li></ol>
-    {DOORS.practice && <button className="plain" onClick={() => enter(true, { on: 'pick' })}>Try the practice door</button>}</>
+    : <Shut>{DOORS.practice && <button className="plain" onClick={() => enter(true, { on: 'pick' })}>Try the practice door</button>}</Shut>
   else if (at.on === 'pick') page = <>
     <h2>Which cat?</h2>
     {cats?.length ? <><p>It keeps its number and stays yours. It just sleeps down here.</p><ul className="pick">{cats.map(c => <li key={c}><button onClick={() => { setCat(c); setPart(0); go({ on: 'stir' }) }}><Portrait cat={c} practice={cellar?.practice} /><b>{c}</b></button></li>)}</ul></> : <p>There is no cat in this wallet. <a href={LINKS.opensea || undefined}>Find one on OpenSea</a> and come back.</p>}</>

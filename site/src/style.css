@@ -47,10 +47,11 @@ p { text-wrap: pretty; } :focus-visible { outline: var(--px) solid var(--chalk);
 .deep .room > div { position: static; height: auto; min-height: 100svh; }
 
 /* ---------------------------------------------------------------- printed matter: canary yellow label stock, black ink */
-.sheet { pointer-events: auto; position: relative; width: min(404px, 100%); padding: 34px 34px 32px; background: var(--paper); color: var(--ink);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .34 0 0 0 0 .2 0 0 0 0 0 0 0 0 .5 -.12'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E");
-  --bite: calc(var(--px) * 2);
-  mask: conic-gradient(#000 0 0) no-repeat 50% 50% / 100% calc(100% - var(--bite) * 2), repeating-linear-gradient(90deg, #000 0 calc(var(--bite) * 2), #0000 0 calc(var(--bite) * 3)) 0 0 / 100% var(--bite) no-repeat, repeating-linear-gradient(90deg, #000 0 calc(var(--bite) * 2), #0000 0 calc(var(--bite) * 3)) 0 100% / 100% var(--bite) no-repeat; }
+.sheet { pointer-events: auto; position: relative; width: min(404px, 100%); padding: 34px 34px 32px; color: var(--ink);
+  /* the torn edges are painted and the grain is a picture: a mask or a filter here makes phones stick */
+  --bite: calc(var(--px) * 2); --teeth: repeating-linear-gradient(90deg, var(--lip, var(--paper)) 0 calc(var(--bite) * 2), #0000 0 calc(var(--bite) * 3)); border-block: var(--bite) solid #0000;
+  background: url(./paper.webp) 0 0 / 180px padding-box, linear-gradient(var(--paper) 0 0) padding-box, var(--teeth) 0 0 / 100% var(--bite) no-repeat border-box border-box, repeating-linear-gradient(90deg, var(--paper) 0 calc(var(--bite) * 2), #0000 0 calc(var(--bite) * 3)) 0 100% / 100% var(--bite) no-repeat border-box border-box; }
+.sheet:has(> .stub:first-child) { --lip: var(--ink); }
 .sheet h1, .sheet h2 { font-size: min(clamp(4.25rem, 7.4vw, 7.25rem), max(4.25rem, 11.6svh)); margin: 0 0 18px -3px; }
 .sheet h2 { font-size: clamp(3.5rem, 6vw, 5.875rem); }
 .sheet h3 { font-size: 2.125rem; margin-bottom: 8px; }

@@ -9,12 +9,17 @@ const W = 640, H = 300, STEP = .05, clamp = (v: number, a: number, b: number) =>
 const FS = 'precision highp float;precision highp int;\nuniform sampler2D tA,tB;uniform vec2 uOff;layout(location=0) out vec4 a;layout(location=1) out vec4 b;void main(){ivec2 p=ivec2(gl_FragCoord.xy)+ivec2(uOff);a=texelFetch(tA,p,0);if(a.a<.1)discard;b=vec4(texelFetch(tB,p,0).rgb,1.);}'
 const tools = new WeakMap<GL, { prog: Program; fb: WebGLFramebuffer }>()
 
+/** After the canvas was taken away and given back, what was made for it is worth nothing. */
+export const forget = (gl: GL) => tools.delete(gl)
+
 /** The cat of one room, put together from drawings that were made at full quality beforehand. Costs next to nothing to show. */
 export class Cast {
   /** What the main lamp adds, and everything else. The first one also says where she is. */
   tex: WebGLTexture[]
+  /** False while the drawings of the hammer are still on their way. */
+  full = false
   private yaw = -1; private sway = 0; private was = ''; private struck = false
-  constructor(private gl: GL, private data: Data, private pages: WebGLTexture[]) {
+  constructor(private gl: GL, private data: Data, public pages: WebGLTexture[]) {
     if (!tools.has(gl)) tools.set(gl, { prog: program(gl, '#version 300 es\n' + FS), fb: gl.createFramebuffer()! })
     this.tex = [0, 1].map(() => { const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); sampler(gl); return t })
   }
@@ -22,7 +27,7 @@ export class Cast {
   pose(m: Mind, job: Smith | null, bird: { sing: number; hop: number; silent: number } | null, still: boolean) {
     const d = this.data, n = d.yaws.length, y = m.head[0], out: Cut[] = []
     if (this.yaw < 0 || Math.abs(y - d.yaws[this.yaw]) > STEP * .65) this.yaw = clamp(Math.round((y - d.yaws[0]) / STEP), 0, n - 1)
-    const blow = job && d.blow ? this.strike(job, still) : -1; this.struck = blow >= 0
+    const blow = job && d.blow && this.full ? this.strike(job, still) : -1; this.struck = blow >= 0
     if (blow >= 0) out.push(d.blow![blow])
     else {
       out.push(d.head[this.yaw]); const open = (m.lids[0] + m.lids[1]) / 2, g = m.gaze[0], e = open < .3 ? 3 : open < .85 ? 2 : g < -.35 ? 0 : g > .35 ? 1 : -1
