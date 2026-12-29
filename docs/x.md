@@ -125,3 +125,64 @@ Sitede bir kedinin sayfasında "Make a poster" o kedinin afişini indirir. Kendi
 ```bash
 cd site && node scripts/x.mjs post
 ```
+
+## Liste açıldıktan sonraki gönderiler
+
+Görseller `site/scripts/posts.mjs` ile üretilir. 9 ve 10 mint gününe kalır.
+
+**4.** `day-04-kings.png`
+
+> Meet the staff, day 1 of 12: the Kings 👑
+>
+> Bean Undercut is the plate and Milo Undercut is the print. Same mold, mirrored, in other inks
+>
+> Every cat at The Ink Works has a twin. Except one
+
+**5.** `day-05-lone.png`
+
+> 3333 is an odd number so one cat never got a twin
+>
+> Coat is Unmeasured, one eye is ! and the other is ?
+>
+> Nobody knows who gets it, not even us 🫟
+
+**6.** `day-06-vault.gif`. Kasalar açılmadan "can open" ya da "try it" deme.
+
+> Every cat will be able to open a vault a stolen wallet key cant touch
+>
+> Hash based signatures, 24 words, no admin and no pause button. We wont be able to open it either
+>
+> Still being built. How it works 👇
+> qinks.app/ink
+
+**7.** `day-07-canary.gif`
+
+> Miners used to carry canaries so were building one for signatures 🐤
+>
+> Its an address nobody holds the key to. If it ever signs anything the bounty pays out and all 3333 cats go red
+>
+> Lets hope it never stops singing
+
+**8.** `day-08-pass.png`. Kasa denemesinin ekran görüntüsünü isteme: o ekranda 24 kelime var, insanları kelimelerini paylaşmaya alıştırır.
+
+> Want on the list? Heres how
+>
+> Press your pass at qinks.app/list, quote our list post with it and tell the cat why you can stay awake
+>
+> No tag 3 friends stuff 🫟
+
+**9.** `day-09-wet.gif`, mint açılınca.
+
+> Q!NK is live on @opensea 🫟
+>
+> Tonight everyone gets the same thing, a puddle with two question marks. Its still wet and the faces come out when it dries
+>
+> [MINT LINK]
+
+**10.** `day-10-drying.gif`. Kurutma işlemi zincirde başladıktan sonra paylaş.
+
+> Mint is closed and drying starts now
+>
+> In 60 blocks a block that doesnt exist yet picks the order. Not even us can pick it
+>
+> After that go find your twin 🫟
