@@ -64,7 +64,7 @@ Kapıları sen açarsın. `site/src/doors.ts` dosyasında ilgili kelimeyi `true`
 | `canary` | Kanaryanın ödülü | Kanarya kontratı kurulunca |
 | `practice` | Deneme kasası | Şu an kapalı. İstersen kasalardan önce açabilirsin |
 
-`vaults` kapalıyken en alt katta şantiye var: kedi kasayı inşa ediyor. `vaults` açılınca yerine bitmiş mahzen gelir, ayrıca bir şey yapman gerekmez.
+`vaults` kapalıyken en alt katta şantiye var: kedi kasayı inşa ediyor. `vaults` açılınca yerine bitmiş mahzen gelir, ama önce o odadaki kedinin kareleri `site/scripts/cast.mjs` ile hazırlanmalı. Yoksa site kediyi canlı çizer ve telefonlarda takılır.
 
 Site `https://qinks.app` adresinde, Render'dan yayınlanıyor. Alan adı ve DNS Cloudflare'de. Güvenlik kuralları sayfanın içinde de var, o yüzden Render'da da geçerli. Site oradan yayında kalabilir.
 

@@ -7,7 +7,7 @@ export const useBuilding = () => useContext(Ctx)
 const phone = () => matchMedia('(max-width: 859px)').matches
 
 /** A small or thrifty machine starts with less, instead of finding out the hard way. */
-const weak = () => { const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } }; return n.connection?.saveData ? 2 : (n.deviceMemory ?? 8) <= 4 || (n.connection?.effectiveType ?? '4g') !== '4g' || (n.hardwareConcurrency ?? 8) <= 3 || matchMedia('(pointer: coarse)').matches ? 1 : 0 }
+const weak = () => { const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } }; return n.connection?.saveData ? 2 : (n.deviceMemory ?? 8) <= 4 || (n.connection?.effectiveType ?? '4g') !== '4g' || (n.hardwareConcurrency ?? 8) <= 3 ? 1 : 0 }
 const goalOf = () => (location.pathname === '/' ? 0 : ROOMS.length - 1)
 
 /** Keeps the one canvas alive behind the page and hands it to everybody who wants to flip a switch. */
@@ -18,7 +18,7 @@ export function Stage({ children, alarm, onHouse }: { children: ReactNode; alarm
   }, [])
   const begin = () => {
     const el = box.current!, c = document.createElement('canvas'); let it: Building
-    try { it = new Building(c) } catch { fail(true); return }
+    try { it = new Building(c, ROOMS.every(r => r.id !== 'cellar')) } catch { fail(true); return }
     el.prepend(c); it.onReady = () => setDrawn(true); it.tier = weak(); it.lift = goalOf(); it.onFail = e => { console.warn(e.message); fail(true) }
     const fit = () => { it.resize(el.clientWidth, el.clientHeight, phone() ? .5 : .355); document.documentElement.style.setProperty('--px', it.scale + 'px') }
     const seen = new ResizeObserver(fit); seen.observe(el); fit(); it.start(); setB(it); onHouse(it); if (import.meta.env.DEV) Object.assign(window, { b: it })

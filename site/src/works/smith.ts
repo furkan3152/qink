@@ -9,16 +9,19 @@ export class Smith {
   up = 0; readonly all: number
   /** 1 at the moment the hammer lands, then dying away. */
   flash = 0; sparks: Spark[] = []; onBlow?: (hard: boolean) => void
-  private t = 0; private blows = 0; private break = 1.2; private asked = 0; private lift = .35
+  /** How hard the last blow was, 0 after a rest, and how long ago. */
+  heat = 0; since = 9; private t = 0; private blows = 0; private break = 1.2; private asked = 0; private lift = .35
   constructor(all: number) { this.all = all }
   get done() { return this.up >= this.all }
   /** While she works she looks at the iron, in between she looks at you. */
   get busy() { return this.break <= 0 }
+  /** Where she is in the blow, in seconds. */
+  get phase() { return this.t }
   /** Somebody wants to see a blow now. */
   knock() { this.asked = Math.min(this.asked + 1, 6); this.break = Math.min(this.break, 0) }
   tick(dt: number, still: boolean) {
     if (still) { this.lift = .92; this.flash = .35; return }
-    this.flash *= Math.exp(-dt * 7); for (const s of this.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy -= 420 * dt; s.k -= dt * s.fade } this.sparks = this.sparks.filter(s => s.k > 0)
+    this.since += dt; if (this.break <= 0 && this.since > 3) this.heat = 0; this.flash *= Math.exp(-dt * 7); for (const s of this.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy -= 420 * dt; s.k -= dt * s.fade } this.sparks = this.sparks.filter(s => s.k > 0)
     if (this.break > 0) { this.break -= dt; this.t = 0; this.lift = mix(this.lift, .06, 1 - Math.exp(-dt * 5)); return }
     if (this.done && !this.asked) { this.break = 3; return }
     this.t += dt * (this.asked ? 1.5 : 1); const up = REST + LIFT, top = up + HANG, end = top + FALL
@@ -29,7 +32,7 @@ export class Smith {
     else this.land()
   }
   private land() {
-    this.lift = 0; this.t = 0; this.blows++; const last = this.blows % 3 === 0; this.flash = last ? 1.5 : 1; this.asked = Math.max(0, this.asked - 1); this.fresh = last ? 24 : 16
+    this.lift = 0; this.t = 0; this.blows++; const last = this.blows % 3 === 0; this.flash = this.heat = last ? 1.5 : 1; this.since = 0; this.asked = Math.max(0, this.asked - 1); this.fresh = last ? 24 : 16
     if (last) { if (!this.done) this.up++; if (!this.asked) this.break = this.done ? 4 : 1.5 } this.onBlow?.(last)
   }
   private fresh = 0

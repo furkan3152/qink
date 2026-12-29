@@ -1,15 +1,16 @@
 import { whiskersIn } from './whiskers'
-import { BARE, parts, type GL, type Program, paletteTextures, picture, program, sampler, set, settle, source, texture } from './gl'
+import { BARE, parts, type GL, type Program, palette, picture, program, sampler, set, settle, source, texture } from './gl'
 import { COATS, L, PUPILS } from '../../../art/lib/look.js'
 import { FLOOR_H, ROOM_H, ROOM_W, ROOMS, type Room, type Vec3 } from './rooms'
 import { Mind } from './mind'
+import { Cast } from './cast'
 import { Smith } from './smith'
 
 type Meta = { lights: Record<string, number>; cam: number[]; lens: number; slots: number; cat?: number[]; bird?: number[]; cushion?: number[]; anvil?: number[] }
 type View = { tex: Record<string, WebGLTexture>; lights: WebGLTexture[] }
-type Loaded = View & { room: Room; meta: Meta; doors: (View | undefined)[]; slots?: WebGLTexture; slotsOn: number; hung?: number; cast?: Cast }
+type Loaded = View & { room: Room; meta: Meta; doors: (View | undefined)[]; slots?: WebGLTexture; slotsOn: number; hung?: number; drawn?: Drawn; cast?: Cast }
 /** The cat and the bird as they were drawn last. They cost ten times as much as the room, so they are kept and used again. */
-type Cast = { tex: WebGLTexture[]; at: number; acts: number[]; wh: Float32Array }
+type Drawn = { tex: WebGLTexture[]; at: number; acts: number[]; wh: Float32Array }
 type Pose = { cam: Float32Array; at: Vec3; ball: number[]; scale: number; box: [number, number, number, number] }
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -30,7 +31,7 @@ export class Building {
   coat = 'Ink'
   onReady?: () => void
   onFail: (e: Error) => void = e => console.error(e.message.slice(0, 1200))
-  private rooms: (Loaded | undefined)[] = []; private asked = new Set<number>(); private progs!: { cat: Program; bird: Program; room: Program; floor: Program; smith?: Program }
+  private rooms: (Loaded | undefined)[] = []; private asked = new Set<number>(); private progs!: { cat?: Program; bird?: Program; room: Program; floor: Program; smith?: Program }
   private fb!: WebGLFramebuffer; private lut!: WebGLTexture; private pal!: WebGLTexture; private blank!: WebGLTexture; private blankSlots!: WebGLTexture
   private born = 0; private raf = 0; private last = 0; private started = false; private slow = 0; private gap = 24; private seen = 0; private calm = 0; private red = 0; private song = 0; private rest = 1.5; private dawn = 0
   /** True when the visitor asked for less motion. */
@@ -44,7 +45,8 @@ export class Building {
   /** Called when the bird starts a phrase. */
   onSong?: () => void
 
-  constructor(private canvas: HTMLCanvasElement, private base = '/rooms/') {
+  /** `easy` puts the cat in from drawings made beforehand. Nothing heavy is asked of the machine, not even a compiler. */
+  constructor(private canvas: HTMLCanvasElement, private easy = false, private base = '/rooms/') {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' })
     if (!gl || !gl.getExtension('EXT_color_buffer_float')) throw new Error('This browser cannot draw the building')
     this.gl = gl; this.quiet = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -52,14 +54,20 @@ export class Building {
     canvas.addEventListener('webglcontextrestored', () => { this.rooms = []; this.asked.clear(); this.tape = null; this.setup(); this.start() })
     this.setup()
   }
-  private setup() {
-    const gl = this.gl, vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-    const p = paletteTextures(gl); this.lut = p.lut; this.pal = p.pal
-    this.progs = {
-      room: program(gl, source('room').replace('ivec2(640,300)', `ivec2(${ROOM_W},${ROOM_H})`)), floor: program(gl, source('floor')),
+  private inked = () => false
+  private actors() {
+    const gl = this.gl; return {
       cat: program(gl, settle(source('actor', BARE), { uHat: 0, uNeck: 0, uFace: 0, uMouth: 0, uPose: 1, uJob: 0, uCoat: COATS[this.coat as 'Ink'].uCoat })),
       bird: program(gl, source('bird')),
       ...(ROOMS.some(r => r.id === 'works') ? { smith: program(gl, settle(source('actor', { props: parts.works }), { uHat: 8, uNeck: 0, uFace: 0, uMouth: 0, uPose: 1, uJob: 1, uCoat: COATS[this.coat as 'Ink'].uCoat })) } : {}),
+    }
+  }
+  private setup() {
+    const gl = this.gl, vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+    const p = palette(gl); this.lut = p.lut; this.pal = p.pal; this.inked = p.ready
+    this.progs = {
+      room: program(gl, source('room').replace('ivec2(640,300)', `ivec2(${ROOM_W},${ROOM_H})`).replace('DRAWN=false', `DRAWN=${this.easy}`)), floor: program(gl, source('floor')),
+      ...(this.easy ? {} : this.actors()),
     }
     this.fb = gl.createFramebuffer()!
     this.blank = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, this.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); sampler(gl)
@@ -81,15 +89,20 @@ export class Building {
       const meta: Meta = await (await fetch(at + '.json')).json(); if (meta.bird && room.bird) meta.bird[3] = room.bird
       const names = [...room.lights.map(l => '-' + l), '-data', '-normal', '-albedo', ...(meta.slots ? ['-uv'] : [])], k = room.lights.length
       const view = async (at: string): Promise<View> => { const got = await Promise.all(names.map(n => picture(`${at}${n}.webp`))), t: WebGLTexture[] = []; for (const p of got) { if (this.born) await new Promise(r => setTimeout(r, 12)); t.push(texture(gl, p)) } return { lights: t.slice(0, k), tex: { data: t[k], normal: t[k + 1], albedo: t[k + 2], uv: t[k + 3] } } }
-      const r: Loaded = { room, meta, ...await view(at), doors: [], slotsOn: 0 }; this.rooms[i] = r
+      const [seen, cast] = await Promise.all([view(at), this.easy && room.id !== 'cellar' ? this.unpack(at) : undefined]), r: Loaded = { room, meta, ...seen, cast, doors: [], slotsOn: 0 }; this.rooms[i] = r
       // the widest first, so that there is something to show if the door has to open early. The ring goes up in order
       for (const n of room.door?.map((_, n) => n).sort((a, b) => (room.id === 'works' ? 0 : (b === room.door!.length - 1 ? 1 : 0) - (a === room.door!.length - 1 ? 1 : 0))) ?? []) if (!this.tier || n % 3 === 1) r.doors[n] = await view(this.base + room.door![n])
     } catch (e) { this.asked.delete(i); console.warn(e) }
   }
+  /** The drawings of the cat for one room, a sheet at a time so that the page never waits for them. */
+  private async unpack(at: string) {
+    const data = await (await fetch(at + '-cast.json')).json(), got = await Promise.all(Array.from({ length: data.pages }, (_, n) => ['a', 'b'].map(k => picture(`${at}-cast-${n}${k}.webp`))).flat()), t: WebGLTexture[] = []
+    for (const p of got) { if (this.born) await new Promise(r => setTimeout(r, 30)); t.push(texture(this.gl, p)); p.close() } return new Cast(this.gl, data, t)
+  }
   /** Hangs pictures on the lines of a room. */
   async hang(i: number, urls: string[]) {
     const got = (await Promise.allSettled(urls.map(picture))).flatMap(r => (r.status === 'fulfilled' ? [r.value] : [])); if (!got.length) return; const pics = urls.map((_, n) => got[n % got.length]); while (!this.rooms[i]) { if (this.dead) return; await new Promise(r => setTimeout(r, 120)) }
-    const t = this.sheets(pics[0].width, pics.length); pics.forEach((p, n) => this.print(t, n, p)); this.gl.generateMipmap(this.gl.TEXTURE_2D_ARRAY); this.rooms[i]!.slots = t
+    const t = this.sheets(pics[0].width, pics.length); for (const [n, p] of pics.entries()) { this.print(t, n, p); await new Promise(r => setTimeout(r, 30)) } this.gl.bindTexture(this.gl.TEXTURE_2D_ARRAY, t); this.gl.generateMipmap(this.gl.TEXTURE_2D_ARRAY); this.rooms[i]!.slots = t
   }
 
   private sheets(s: number, n: number) {
@@ -165,7 +178,7 @@ export class Building {
   private live(dt: number, near: number) {
     const ease = (v: number, to: number, s: number) => (this.quiet ? to : Math.abs(to - v) < .004 ? to : mix(v, to, 1 - Math.exp(-dt * s)))
     this.red = ease(this.red, this.alarm ? 1 : 0, 3); this.door = ease(this.door, this.doorTo, 2.2); this.mind.asleep = this.asleep && ROOMS[near].id === 'cellar'; this.mind.alert = this.alarm; this.side = ease(this.side, this.aside, 1.6); for (const k in { ...this.dim, ...this.mood }) this.dim[k] = ease(this.dim[k] ?? 1, this.mood[k] ?? 1, 2.4)
-    if (ROOMS[near].id === 'works' && this.rooms[near] && this.progs.smith?.ready()) this.smith.tick(dt, this.quiet); this.lit = ease(this.lit, this.smith.all && this.smith.done ? 1 : 0, 1.2)
+    if (ROOMS[near].id === 'works' && this.rooms[near] && (this.easy || this.progs.smith?.ready())) this.smith.tick(dt, this.quiet); this.lit = ease(this.lit, this.smith.all && this.smith.done ? 1 : 0, 1.2)
     const b = this.bird, here = ROOMS[near].id === 'canary'; b.silent = ease(b.silent, this.alarm ? 1 : 0, 2.5)
     if (here && !this.alarm) { this.rest -= dt; if (this.rest < 0) { this.song = this.song > 0 ? 0 : 1; this.rest = this.song ? 2.6 + Math.random() * 1.6 : 2.5 + Math.random() * 3; if (this.song) this.onSong?.() } } else this.song = 0
     b.sing = ease(b.sing, this.song, 7); this.dawn = ease(this.dawn, here && !this.alarm ? this.song : 0, this.song ? 1.5 : .8); b.hop = b.sing * Math.max(0, Math.sin(this.last / 90)) * .5
@@ -176,10 +189,10 @@ export class Building {
   private lit = 0
   frame(t: number, force = false) {
     const moving = this.lift !== this.was; if (!force && t - this.last < (this.tier > 2 ? (moving ? 90 : 700) : this.tier > 1 ? (moving ? 62 : 125) : this.tier || this.slow > 1 ? 62 : 31)) return; 
-    if (this.tier && !force && !moving && this.born && t - this.hurry < 180) return; this.was = this.lift; this.drew = true
+    if (!this.easy && this.tier && !force && !moving && this.born && t - this.hurry < 180) return; this.was = this.lift; this.drew = true
     const gl = this.gl, pr = this.progs, dt = Math.min(.1, (t - this.last) / 1000); this.last = t
     const near = Math.round(this.lift); this.load(clamp(near, 0, ROOMS.length - 1)); if (this.born && t - this.born > 2500) { this.load(near + 1); this.load(near - 1) }
-    if (!pr.room.ready() || !pr.floor.ready() || !pr.cat.ready() || (!this.born && !this.rooms[clamp(near, 0, ROOMS.length - 1)])) return
+    if (!this.inked() || !pr.room.ready() || !pr.floor.ready() || !(this.easy || pr.cat?.ready()) || (!this.born && !this.rooms[clamp(near, 0, ROOMS.length - 1)])) return
     if (!this.born) { this.born = this.quiet ? t - 9999 : t; this.onReady?.() }
     this.pointer.on = mix(this.pointer.on, this.pointer.x >= 0 ? 1 : 0, .15); this.mind.tick(dt, t / 1000, this.quiet); this.live(dt, clamp(near, 0, ROOMS.length - 1))
     const began = performance.now()
@@ -195,7 +208,7 @@ export class Building {
   /** When somebody last scrolled. Until that is over a phone keeps its strength for the page. */
   hurry = -9999
   /** A sheet of its own for the actors of each room. */
-  private stage(): Cast {
+  private stage(): Drawn {
     const gl = this.gl, tex = [0, 1].map(() => { const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, ROOM_W, ROOM_H, 0, gl.RGBA, gl.HALF_FLOAT, null); sampler(gl); return t }); return { tex, at: -9999, acts: [0, 0, 0, 0, 0, 0, 0, 0], wh: new Float32Array(48) }
   }
   private bind(list: [string, WebGLTexture, number?][], prog: Program) { const gl = this.gl, u: Record<string, number> = {}; list.forEach(([n, t, target], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(target ?? gl.TEXTURE_2D, t); u[n] = i }); set(gl, prog, u) }
@@ -211,34 +224,38 @@ export class Building {
     const pick = (list: Room['rig']['key']) => list.map(k => ({ ...k, p: k.power * (lv[k.light] ?? 0) / (room.mix[k.light] || 1) })).sort((a, b) => b.p - a.p)
     const col = (h: string, s: number) => (L(h) as number[]).map(v => v * s), hot = (k: { light: string; color: string; p: number }) => { const t = this.tint(k.light); return col(k.color, k.p).map((v, i) => v * t[i]) }, key = pick(room.rig.key)[0], rims = pick(room.rig.rim), rim = rims[0], back = rims[1] ?? rim, amb = lv.amb ?? 1
     const rig = { uKeyD: key.from, uKeyC: hot(key), uRimD: rim.from, uRimC: hot(rim), uFillC: col(room.rig.fill, .8 * amb), uUpC: col(room.rig.fill, .5 * amb), uBackC: hot({ ...back, p: .4 * back.p }) }
-    const cast = (r.cast ??= this.stage()), busy = room.id === 'works' && this.smith.busy, fresh = force || cast.at < 0 || (!(this.tier && t - this.hurry < 180) && t - cast.at >= [0, busy ? 55 : 115, 180, 0][this.tier]), { acts } = cast
+    const lit = this.light = { key: rig.uKeyC, rest: [0, 1, 2].map(i => rig.uRimC[i] + rig.uBackC[i] + rig.uFillC[i] + rig.uUpC[i]) }
+    const cast = r.drawn ??= this.easy ? { tex: [this.blank, this.blank], at: 0, acts: [0, 0, 0, 0, 0, 0, 0, 0], wh: new Float32Array(48) } : this.stage(), busy = room.id === 'works' && this.smith.busy, fresh = !this.easy && (force || cast.at < 0 || (!(this.tier && t - this.hurry < 180) && t - cast.at >= [0, busy ? 55 : 115, 180, 0][this.tier])), { acts } = cast
     if (fresh) {
       cast.at = t; acts.fill(0); cast.wh.fill(0); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); cast.tex.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
       gl.viewport(0, 0, ROOM_W, ROOM_H); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 1, 900]); gl.enable(gl.SCISSOR_TEST)
     }
     const box = (p: Pose) => { const x = clamp(p.box[0], 0, ROOM_W), y = clamp(p.box[1], 0, ROOM_H); gl.scissor(x, y, clamp(p.box[0] + p.box[2], 0, ROOM_W) - x, clamp(p.box[1] + p.box[3], 0, ROOM_H) - y) }
     const catAt = room.id === 'cellar' && meta.cushion && this.asleep ? this.door > .6 || this.quiet ? meta.cushion : undefined : meta.cat
-    const job = room.id === 'works' && meta.anvil && pr.smith?.ready() ? this.smith : null, who = job ? pr.smith! : pr.cat, glare = [0, 0, 0]
+    const job = room.id === 'works' && meta.anvil && (this.easy || pr.smith?.ready()) ? this.smith : null, who = (job ? pr.smith : pr.cat)!, glare = [0, 0, 0]
     if (catAt) {
       const foot = -2.95, ps = this.pose(meta, catAt, [.25, -.75, -.1], 2.75, foot), m = this.mind, target = here && job?.busy ? [.72, -.75] as [number, number] : here && this.interest ? this.interest : this.pointer.x >= 0 && here ? this.lookAt(meta, catAt, ox, oy) : null; m.look(target)
-      const head = m.head.slice() as typeof m.head, arm = job ? this.reach(meta, catAt, job) : {}, v = { ...COATS[this.coat as 'Ink'], ...rig, uHead: head, uLid: m.lids, uGaze: m.gaze, uPupil: m.asleep ? PUPILS.Slit : m.puzzled ? PUPILS.Question : PUPILS.Bang, uIrisL: col('ffd21f', 1.15), uIrisR: col('ffd21f', 1.15), uTail: m.puzzled ? 2 : 1, uTailX: m.tail, uTime: time, uSS: this.tier || this.slow > 1 ? 1 : 2, uTintA: [0, 0, 0], uTintB: job ? col('ffd21f', .85) : [0, 0, 0], ...arm, ...this.dress }
+      const head = m.head.slice() as typeof m.head, arm = job && fresh ? this.reach(meta, catAt, job) : {}, v = { ...COATS[this.coat as 'Ink'], ...rig, uHead: head, uLid: m.lids, uGaze: m.gaze, uPupil: m.asleep ? PUPILS.Slit : m.puzzled ? PUPILS.Question : PUPILS.Bang, uIrisL: col('ffd21f', 1.15), uIrisR: col('ffd21f', 1.15), uTail: m.puzzled ? 2 : 1, uTailX: m.tail, uTime: time, uSS: this.tier || this.slow > 1 ? 1 : 2, uTintA: [0, 0, 0], uTintB: job ? col('ffd21f', .85) : [0, 0, 0], ...arm, ...this.dress }
       if (job) { head[1] += .10 * Math.min(1, job.flash) - .05 * (1 - Math.min(1, job.flash)); if (job.flash > .55) v.uLid = [.62, .62, .04, .4] }
       if (fresh) { box(ps); gl.useProgram(who.p); set(gl, who, { ...v, uCamM: 0, uCamO: ps.at, uLens: meta.lens, uView: [ROOM_W, ROOM_H], uBall: ps.ball }); gl.uniformMatrix3fv(who.u.uCamM[0], false, ps.cam); gl.drawArrays(gl.TRIANGLES, 0, 3); acts[0] = ps.scale; cast.wh = whiskersIn(head, p => this.project(meta, catAt, p, foot)) }
       if (job) { const at = this.project(meta, catAt, this.iron(meta, catAt), foot); job.spray(at[0], at[1]); glare.splice(0, 3, at[0], at[1], .16 * (lv.hot ?? 0) + (this.quiet ? 0 : .9 * job.flash)) }
     }
-    if (fresh && meta.bird && pr.bird.ready()) {
+    if (fresh && meta.bird && pr.bird?.ready()) {
       const b = this.bird, ps = this.pose(meta, meta.bird, [0, .45, -.05], .75, 0); box(ps); gl.useProgram(pr.bird.p); set(gl, pr.bird, { ...rig, uSS: 2, uTime: time, uSing: b.sing, uHop: b.hop, uSilent: b.silent, uTurn: b.turn, uCamO: ps.at, uLens: meta.lens, uView: [ROOM_W, ROOM_H], uBall: ps.ball }); gl.uniformMatrix3fv(pr.bird.u.uCamM[0], false, ps.cam); gl.drawArrays(gl.TRIANGLES, 0, 3); acts[4] = ps.scale; acts[5] = ps.box[0]
     }
+    r.cast?.pose(this.mind, job, meta.bird ? this.bird : null, this.quiet); const shine = r.cast?.shine(lit, this.tint('lamp').map(v => v * (this.dim.lamp ?? 1) * mix(1, .75 * this.beat(t), this.red)))
     gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); gl.useProgram(pr.room.p)
     if (r.slots) { r.hung ??= performance.now(); r.slotsOn = this.quiet ? 1 : Math.min(1, (performance.now() - r.hung) / 900) }
-    this.bind([...[0, 1, 2, 3, 4].map(i => [`tG${i}`, seen.lights[i] ?? this.blank] as [string, WebGLTexture]), ['tData', seen.tex.data], ['tNormal', seen.tex.normal], ['tAlbedo', seen.tex.albedo], ['tUV', seen.tex.uv ?? this.blank], ['tActC', cast.tex[0]], ['tActN', cast.tex[1]], ['tL', this.lut], ['tP', this.pal], ['tSlots', r.slots ?? this.blankSlots, gl.TEXTURE_2D_ARRAY]], pr.room)
-    const cam = meta.cam, cur = here && this.pointer.on > .02 ? this.torch(meta, ox, oy) : [0, 0, 0, 0], awake = lv[key.light] ?? 1
-    set(gl, pr.room, { ...Object.fromEntries([0, 1, 2, 3, 4].map(i => [`uW${i}`, room.lights[i] ? this.tint(room.lights[i]).map(v => v * lv[room.lights[i]]) : [0, 0, 0]])), uOrg: [ox, oy], uLens: meta.lens, uExp: room.exposure, uTime: this.quiet ? 0 : time, uSlotsOn: r.slotsOn, uRain: this.quiet ? 0 : room.rain, uCur: cur, uCurC: L('ffb050'), uWhC: catAt ? col(key.color, .55 * Math.min(1, awake) + .12) : [0, 0, 0] })
+    this.bind([...[0, 1, 2, 3, 4].map(i => [`tG${i}`, seen.lights[i] ?? this.blank] as [string, WebGLTexture]), ['tData', seen.tex.data], ['tNormal', seen.tex.normal], ['tAlbedo', seen.tex.albedo], ['tUV', seen.tex.uv ?? this.blank], ['tActC', r.cast?.tex[0] ?? cast.tex[0]], ['tActN', r.cast?.tex[1] ?? cast.tex[1]], ['tL', this.lut], ['tP', this.pal], ['tSlots', r.slots ?? this.blankSlots, gl.TEXTURE_2D_ARRAY]], pr.room)
+    const cam = meta.cam, cur = here && this.pointer.on > .02 ? this.torch(meta, ox, oy) : [0, 0, 0, 0], awake = lv[key.light] ?? 1; this.whisker = catAt ? col(key.color, .55 * Math.min(1, awake) + .12) : [0, 0, 0]
+    set(gl, pr.room, { ...Object.fromEntries([0, 1, 2, 3, 4].map(i => [`uW${i}`, room.lights[i] ? this.tint(room.lights[i]).map(v => v * lv[room.lights[i]]) : [0, 0, 0]])), uOrg: [ox, oy], uLens: meta.lens, uExp: room.exposure, uTime: this.quiet ? 0 : time, uSlotsOn: r.slotsOn, uRain: this.quiet ? 0 : room.rain, uCur: cur, uCurC: L('ffb050'), uWhC: this.easy ? [0, 0, 0] : this.whisker, uLitA: shine?.[0] ?? [0, 0, 0], uLitB: shine?.[1] ?? [0, 0, 0] })
     const fly = job?.trails(); set(gl, pr.room, { uGlare: glare, uSpN: fly?.n ?? 0 }); if (fly && pr.room.u.uSp) { gl.uniform4fv(pr.room.u.uSp[0], fly.at); gl.uniform1fv(pr.room.u.uSpK[0], fly.k) }
     if (pr.room.u.uCam3) gl.uniform4fv(pr.room.u.uCam3[0], cam); if (pr.room.u.uAct) gl.uniform4fv(pr.room.u.uAct[0], acts); if (pr.room.u.uWh) gl.uniform4fv(pr.room.u.uWh[0], cast.wh)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   asleep = false
+  /** What falls on the cat now, kept for the script that draws her beforehand. */
+  light = { key: [0, 0, 0], rest: [0, 0, 0] }; whisker = [0, 0, 0]
   /** Anything about the cat that a picture wants otherwise: other fur, other cloth, other light. */
   dress: Record<string, number | number[]> = {}
   /** The spot on the anvil, as the cat sees it. */

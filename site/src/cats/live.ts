@@ -2,7 +2,7 @@ import { fixedOf, settle, whiskers } from '../../../art/lib/engine.js'
 import { edition } from '../../../art/lib/editions.js'
 import { toUniforms } from '../../../art/lib/spec.js'
 import { Mind } from '../works/mind'
-import { type GL, paletteTextures, type Program, program, sampler, set, source } from '../works/gl'
+import { type GL, palette, type Program, program, sampler, set, source } from '../works/gl'
 import type { Cat } from './book'
 import type { Edition } from './Portrait'
 
@@ -22,7 +22,7 @@ export class LiveCat {
     const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
     this.tex = [0, 1].map(() => { const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, SIZE, SIZE, 0, gl.RGBA, gl.FLOAT, null); sampler(gl); return t })
     this.fb = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); this.tex.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0)); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1])
-    const p = paletteTextures(gl); this.lut = p.lut; this.pal = p.pal; this.post = program(gl, source('post'))
+    const p = palette(gl); this.lut = p.lut; this.pal = p.pal; this.inked = p.ready; this.post = program(gl, source('post'))
   }
   /** Twins wear the same things, so going from one to the other needs no new program. */
   show(cat: Cat) {
@@ -30,10 +30,10 @@ export class LiveCat {
     if (k !== this.worn) { if (this.main) this.gl.deleteProgram(this.main.p); this.main = program(this.gl, settle(source('portrait'), f)); this.worn = k; this.told = false }
     if (!this.raf) { const step = (t: number) => { this.raf = requestAnimationFrame(step); if (!document.hidden) try { this.frame(t) } catch (e) { this.stop(); console.warn(e) } }; this.raf = requestAnimationFrame(step) }
   }
-  private told = false
+  private told = false; private inked = () => false
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; this.gl.getExtension('WEBGL_lose_context')?.loseContext() }
   private frame(t: number) {
-    if (t - this.last < (this.slow > 1.5 ? 90 : 31) || !this.main!.ready() || !this.post.ready()) return
+    if (t - this.last < (this.slow > 1.5 ? 90 : 31) || !this.inked() || !this.main!.ready() || !this.post.ready()) return
     const gl = this.gl, dt = Math.min(.1, (t - this.last) / 1000), s = (t - this.began) / 1000; this.last = t; if (this.quiet && this.told && !this.dirty) return; this.dirty = false
     const v = { ...edition(this.base, this.edition) } as Look, m = this.mind, home = v.uHead
     if (!this.quiet) {

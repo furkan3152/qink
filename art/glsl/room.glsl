@@ -4,6 +4,8 @@ uniform vec3 uW0,uW1,uW2,uW3,uW4; uniform vec2 uOrg,uCurP; uniform vec4 uCam3[3]
 uniform vec4 uAct[2]; // sdf units to room units per actor, box split in x
 uniform vec4 uWh[12]; uniform vec3 uWhC; uniform vec4 uSp[24]; uniform float uSpK[24]; uniform int uSpN; // sparks: head and tail, and how hot they still are
 uniform vec3 uGlare; // room pixel and strength of the light where the hammer lands uniform float uHover; uniform vec3 uBird;
+uniform vec3 uLitA,uLitB; // how much stronger the lamps are than when the cat was drawn
+const bool DRAWN=false; // true: the cat comes from finished drawings, the main lamp in one sheet and the rest in the other
 out vec4 o;
 const ivec2 SZ=ivec2(640,300);
 int bayer(ivec2 p){int v=0;for(int i=0;i<3;i++){int x=(p.x>>i)&1,y=(p.y>>i)&1;v|=((x^y)<<(5-2*i))|(y<<(4-2*i));}return v;}
@@ -26,14 +28,15 @@ void main(){
   if(id>=128&&uSlotsOn>0.){vec2 u=texelFetch(tUV,T(p),0).rg;vec2 k=(u-.5)*1.13+.5;vec3 pic=vec3(.82,.76,.66);
     if(k.x>0.&&k.y>0.&&k.x<1.&&k.y<1.)pic=mix(pic,textureLod(tSlots,vec3(k.x,1.-k.y,float(id-128)),max(0.,1.1)).rgb*1.15+.004,uSlotsOn);c=c/.42*pic;}
   vec3 dir=ray(vec2(p)+.5);vec3 pos=vec3(uCam3[0].w,uCam3[1].w,uCam3[2].w)+dir*z;
-  vec4 A=texelFetch(tActC,p,0),N=texelFetch(tActN,p,0);bool act=false;
-  if(N.w<800.){int w=float(p.x)>=uAct[1].y&&uAct[1].x>0.?1:0;float az=N.w*uAct[w].x/length(dir);act=az<z+.05;
+  vec4 A=texelFetch(tActC,p,0),N=texelFetch(tActN,p,0);bool act=false;vec3 mine=vec3(0);
+  if(DRAWN){if(A.a>.5){mine=un(A.rgb)*uLitA+un(N.rgb)*uLitB;if(A.a>.8){act=true;c=mine;ol=1.;}}}
+  else if(N.w<800.){int w=float(p.x)>=uAct[1].y&&uAct[1].x>0.?1:0;float az=N.w*uAct[w].x/length(dir);act=az<z+.05;
     if(act){c=A.rgb;ol=1.;float hi=0.;
       for(int k=0;k<4;k++){ivec2 e=k==0?ivec2(1,0):k==1?ivec2(-1,0):k==2?ivec2(0,1):ivec2(0,-1);vec4 B=texelFetch(tActN,clamp(p+e,ivec2(0),SZ-1),0);float dd=B.w-N.w,nd=dot(B.xyz,N.xyz);
         if(dd>.10&&dd<100.&&k==2)hi+=.25;else if(dd<-.10)ol=min(ol,.55);else if(nd<.45&&dd<-.02)ol=min(ol,.75);}
       ol*=1.+hi;}}
   if(uCur.w>0.&&!act){vec3 n=texelFetch(tNormal,T(p),0).rgb*2.-1.,al=pow(texelFetch(tAlbedo,T(p),0).rgb,vec3(2.2)),l=uCur.xyz-pos;float r2=dot(l,l);c+=al*uCurC*uCur.w*max(dot(n,l)/sqrt(r2),0.)/(r2+.12);}
-  c*=ol;
+  c*=ol;if(DRAWN&&!act&&A.a>.5)c=mix(c,mine,.7);
   if(uWhC.x+uWhC.y+uWhC.z>0.)for(int i=0;i<12;i++){vec4 w=uWh[i];if(w.x==w.z)continue;vec2 f=vec2(p)+.5,pa=f-w.xy,ba=w.zw-w.xy;float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);vec2 g=pa-ba*h;g.y+=h*h*1.2;if(length(g)<.55)c=mix(c,uWhC*(1.-.5*h),.7);}
   if(uGlare.z>0.){float r=length((vec2(p)+.5-uGlare.xy)*vec2(1.,1.25));c+=vec3(2.6,1.1,.22)*uGlare.z*exp(-r*r/120.)+vec3(.55,.17,.03)*uGlare.z*exp(-r/26.);}
   for(int i=0;i<uSpN;i++){vec4 w=uSp[i];vec2 pa=vec2(p)+.5-w.xy,ba=w.zw-w.xy;float h=clamp(dot(pa,ba)/max(dot(ba,ba),.01),0.,1.);if(length(pa-ba*h)<.62)c=mix(c,mix(vec3(6.,1.1,.12),vec3(9.,6.,2.4),uSpK[i])*(1.-.65*h)*(.25+uSpK[i]),.92);}

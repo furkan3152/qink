@@ -32,9 +32,9 @@ export function setUniforms(gl, { u }, v) {
     else if (t === gl.FLOAT_VEC4) gl.uniform4fv(l, x)
   }
 }
-export function paletteTextures(gl) {
+export function paletteTextures(gl, table = buildLut(32)) {
   const lut = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, lut)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8UI, 1024, 32, 0, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, buildLut(32)); nearest(gl)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8UI, 1024, 32, 0, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, table); nearest(gl)
   const pal = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, pal)
   const b = new Uint8Array(PALETTE.length * 4); PALETTE.forEach((h, i) => b.set([...rgb(h).map(v => Math.round(v * 255)), 255], i * 4))
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, PALETTE.length, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, b); nearest(gl)

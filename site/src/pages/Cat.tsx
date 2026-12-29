@@ -14,6 +14,7 @@ export function Cat({ plate, onAlarm }: { plate: number; onAlarm: (on: boolean) 
   const book = useBook(), s = useStatus(), cat = book?.[plate - 1], twin = cat?.twin ? book![cat.twin - 1] : null, box = useRef<HTMLDivElement>(null), live = useRef<LiveCat | null>(null), [moving, setMoving] = useState(false), [night, setNight] = useState<Edition>(s.silent ? 'alarm' : 'awake')
   useEffect(() => { onAlarm(night === 'alarm'); return () => onAlarm(false) }, [night])
   useEffect(() => {
+    if (matchMedia('(pointer: coarse)').matches) return // a phone shows the finished picture: drawing this fur live would make the page stick
     const el = box.current!, c = document.createElement('canvas'); let l: LiveCat; try { l = new LiveCat(c) } catch { return } el.append(c); live.current = l; l.onReady = () => setMoving(true)
     const move = (e: PointerEvent) => { const r = c.getBoundingClientRect(); l.pointer = [(e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2].map(v => v * 1.6) as [number, number] }, out = () => { l.pointer = null }
     addEventListener('pointermove', move); document.documentElement.addEventListener('pointerleave', out); const up = (e: PointerEvent) => { if (e.pointerType === 'touch') out() }; addEventListener('pointerup', up)

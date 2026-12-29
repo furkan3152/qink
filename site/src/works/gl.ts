@@ -1,5 +1,16 @@
-import { expand, setUniforms } from '../../../art/lib/engine.js'
-export { paletteTextures, setUniforms } from '../../../art/lib/engine.js'
+import { expand, paletteTextures, setUniforms } from '../../../art/lib/engine.js'
+import { buildLut } from '../../../art/lib/palette.js'
+export { setUniforms } from '../../../art/lib/engine.js'
+
+let table: Promise<Uint8Array> | undefined
+/** The table of inks is worked out beforehand, see scripts/table.mjs: a phone would need seconds for it. */
+const inks = () => (table ??= fetch('/rooms/inks.bin').then(async r => { const b = new Uint8Array(await r.arrayBuffer()); if (!r.ok || b.length !== 131072) throw new Error('no table'); return b }).catch(() => buildLut(32) as Uint8Array))
+/** Palette textures that are empty at first. `ready()` says when they can be used. */
+export function palette(gl: WebGL2RenderingContext) {
+  const { lut, pal } = paletteTextures(gl, new Uint8Array(131072)); let full = false
+  inks().then(t => { if (gl.isContextLost()) return; gl.bindTexture(gl.TEXTURE_2D, lut); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1024, 32, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, t); full = true })
+  return { lut, pal, ready: () => full }
+}
 
 const files = import.meta.glob('../../../art/glsl/*.glsl', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 export const parts: Record<string, string> = Object.fromEntries(Object.entries(files).map(([k, v]) => [k.split('/').pop()!.replace('.glsl', ''), v]))
