@@ -93,12 +93,16 @@ function Press({ onPass }: { onPass: (p: Pass) => void }) {
     </form>
   )
 }
-/** The pass as a picture to save or to share. */
+/** The pass as a picture. It is a real one, so that a phone can keep it with a long press: browsers inside other apps ignore downloads without a word, and an iPhone puts them in Files, not in Photos. */
 function Card({ pass }: { pass: Pass }) {
-  const c = useRef<HTMLCanvasElement>(null), blob = useRef<Blob | null>(null), [ready, setReady] = useState(false), [note, say] = useState(''), file = () => new File([blob.current!], `qink-night-shift-${pass.handle}.png`, { type: 'image/png' })
-  useEffect(() => { let on = true; setReady(false); drawPass(c.current!, pass).then(() => picture(c.current!)).then(p => { if (on) { blob.current = p; setReady(true) } }, () => say('The picture did not load. Refresh the page.')); return () => { on = false } }, [pass])
-  const down = () => { const u = URL.createObjectURL(blob.current!), a = document.createElement('a'); a.href = u; a.download = file().name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 9000); say('Saved. Attach it to your quote.') }
-  const phone = matchMedia('(pointer: coarse)').matches, share = phone && ready && navigator.canShare?.({ files: [file()] })
-  return <><canvas ref={c} className="pass" width={CARD.w} height={CARD.h} data-ready={ready || undefined} role="img" aria-label={`Night shift pass of @${pass.handle}, seal number ${pass.seal}`} />
-    <div className="do"><button className="btn wide" disabled={!ready} onClick={() => (share ? navigator.share({ files: [file()] }).catch(() => {}) : down())}>{share ? 'Save the pass to your phone' : 'Save the pass'}</button>{!phone && 'ClipboardItem' in window && <button className="btn line" disabled={!ready} onClick={() => navigator.clipboard.write([new ClipboardItem({ 'image/png': blob.current! })]).then(() => say('Copied. Paste it into your quote.'), () => say('This browser does not copy pictures. Save it instead.'))}>Copy it</button>}{share && <button className="btn line" onClick={down}>Download</button>}</div>{note && <p className="quiet more" role="status">{note}</p>}</>
+  const [pic, setPic] = useState<{ file: File; url: string } | null>(null), [note, say] = useState('')
+  useEffect(() => {
+    let on = true, url = ''; setPic(null); say(''); const c = document.createElement('canvas')
+    drawPass(c, pass).then(() => picture(c)).then(p => { if (on) setPic({ file: new File([p], `qink-night-shift-${pass.handle}.png`, { type: 'image/png' }), url: url = URL.createObjectURL(p) }) }).catch(() => on && say('The picture did not load. Refresh the page.')); return () => { on = false; if (url) URL.revokeObjectURL(url) }
+  }, [pass])
+  const phone = matchMedia('(pointer: coarse)').matches, share = Boolean(phone && pic && navigator.canShare?.({ files: [pic.file] })), hold = 'Press and hold the pass above, then save the picture. If that does nothing, take a screenshot, or open qinks.app/list in Safari or Chrome.'
+  const down = () => { const a = document.createElement('a'); a.href = pic!.url; a.download = pic!.file.name; a.click(); say(phone ? `Not in your photos? ${hold}` : 'It is in your downloads. Attach it to your quote.') }
+  const keepIt = () => (share ? navigator.share({ files: [pic!.file] }).then(() => say(`Not in your photos? ${hold}`), e => say((e as Error).name === 'AbortError' ? '' : hold)) : down())
+  return <>{pic ? <img src={pic.url} className="pass" width={CARD.w} height={CARD.h} data-ready alt={`Night shift pass of @${pass.handle}, seal number ${pass.seal}`} /> : <div className="pass" aria-hidden />}
+    <div className="do"><button className="btn wide" disabled={!pic} onClick={keepIt}>{share ? 'Save the pass to your phone' : 'Save the pass'}</button>{!phone && 'ClipboardItem' in window && <button className="btn line" disabled={!pic} onClick={() => navigator.clipboard.write([new ClipboardItem({ 'image/png': pic!.file })]).then(() => say('Copied. Paste it into your quote.'), () => say('This browser does not copy pictures. Save it instead.'))}>Copy it</button>}</div>{phone && pic && !note && <p className="quiet more">You can also press and hold the pass to save it.</p>}{note && <p className="quiet more" role="status">{note}</p>}</>
 }
