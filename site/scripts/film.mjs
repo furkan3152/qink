@@ -1,5 +1,5 @@
 // The film for the night shift, and the pictures the list needs. Rooms come from scenes/machine.py and scenes/story.py, baked and packed first.
-//   BAKED=<folder with the packed rooms> node scripts/film.mjs stills | film [first last] | one <second> <file> | play <cues.json> <folder>
+//   BAKED=<folder with the packed rooms> node scripts/film.mjs stills | film [first last] | one <second> <file> | play <cues.json> <folder> | ride <cues.json> <folder>
 import { createRequire } from 'node:module'
 import { spawn, execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -49,6 +49,16 @@ try {
     const cues = JSON.parse(readFileSync(a1, 'utf8')), p = await set('strike'); mkdirSync(a2, { recursive: true })
     await p.evaluate(() => { const S = h.smith; S.break = 9; S.tick = dt => { for (const s of S.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy -= 420 * dt; s.k -= dt * s.fade } S.sparks = S.sparks.filter(s => s.k > 0); S.lift = window.cue.lift; S.flash = window.cue.flash; if (window.cue.hit) S.fresh = 24 } })
     for (const [i, cue] of cues.entries()) { const u = await p.evaluate(cue => { window.cue = cue; return shoot(cue.t, cue).toDataURL('image/png') }, cue); writeFileSync(`${a2}/${String(i).padStart(4, '0')}.png`, Buffer.from(u.split(',')[1], 'base64')) }
+  } else if (mode === 'ride') { // the whole house, seen from a lift: how far down it is, how far the vault door is open, what she does
+    const cues = JSON.parse(readFileSync(a1, 'utf8')), p = await b.newPage({ viewport: { width: 1280, height: 800 } }); mkdirSync(a2, { recursive: true }); p.on('pageerror', e => console.log(String(e).slice(0, 900))); await p.goto(base + '/ink')
+    await p.evaluate(async () => {
+      const { ROOMS } = await import('/src/works/rooms.ts'), { Building } = await import('/src/works/building.ts'), all = [...ROOMS]; ROOMS.splice(0, ROOMS.length, ...['attic', 'press', 'canary', 'cellar'].map(n => all.find(r => r.id === n)))
+      let k = 77; Math.random = () => (k = k * 16807 % 2147483647) / 2147483647
+      const c = document.createElement('canvas'), h = new Building(c); h.onFail = e => { throw e }; h.resize(640, 300, .5); h.w = c.width = 640; h.h = c.height = 300; h.scale = 1; h.start(); const t0 = Date.now(), until = async f => { while (!f()) { if (Date.now() - t0 > 240000) throw new Error('nothing was drawn'); await new Promise(r => setTimeout(r, 200)) } }
+      await until(() => h.born); for (let i = 0; i < 4; i++) { h.lift = i; await until(() => h.rooms[i] && h.rooms[i].doors.filter(Boolean).length === (ROOMS[i].door?.length ?? 0)) } h.lift = 1; await h.hang(1, [2896, 1473, 389, 910, 1110, 640, 2466, 2074].map(n => `/cats/awake/${n}.png`)); await until(() => h.rooms[1].slotsOn > .98)
+      h.stop(); h.dead = false; h.born = -99999; h.pace = () => {}; h.last = 0; h.quiet = false; h.pointer.on = 0; const M = h.mind; M.tick = () => {}; M.look = () => {}
+      window.ride = q => { h.slow = 0; h.tier = 0; h.lift = q.lift; h.door = h.doorTo = q.door; M.head = q.head; M.gaze = q.gaze; M.lids = q.lids; M.tail = q.tail ?? 0; h.rest = 1e9; h.song = 1; h.frame(q.t * 1000, true); return c.toDataURL('image/png') }
+    }); for (const [i, q] of cues.entries()) writeFileSync(`${a2}/${String(i).padStart(4, '0')}.png`, Buffer.from((await p.evaluate(q => ride(q), q)).split(',')[1], 'base64'))
   } else {
     mkdirSync(out, { recursive: true }); const sets = {}, t0 = mode === 'one' ? Math.round(Number(a1) * FPS) / FPS : Number(a1 ?? 0), t1 = mode === 'one' ? t0 + .5 / FPS : Number(a2 ?? TOTAL); let start = 0, n = 0
     for (const s of SHOTS) {
