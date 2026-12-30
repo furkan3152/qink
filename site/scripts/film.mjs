@@ -1,15 +1,15 @@
 // The film for the night shift, and the pictures the list needs. Rooms come from scenes/machine.py and scenes/story.py, baked and packed first.
-//   BAKED=<folder with the packed rooms> node scripts/film.mjs stills | film [first last] | one <second> <file>
+//   BAKED=<folder with the packed rooms> node scripts/film.mjs stills | film [first last] | one <second> <file> | play <cues.json> <folder>
 import { createRequire } from 'node:module'
 import { spawn, execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 const { chromium } = createRequire(import.meta.url)('playwright'), root = new URL('../../', import.meta.url).pathname, [mode = 'film', a1, a2] = process.argv.slice(2), from = process.env.BAKED || root + 'scenes/bake/story/', out = process.env.FRAMES || '/tmp/qink-film/', wait = ms => new Promise(r => setTimeout(r, ms)), FPS = 24
 const port = 5260, v = spawn('node', ['node_modules/vite/bin/vite.js', '--port', String(port), '--strictPort'], { cwd: root + 'site', env: { ...process.env, VITE_EVERY_ROOM: '1', VITE_CACHE: `node_modules/.vite-${port}` }, stdio: 'ignore' }), base = `http://localhost:${port}`
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 /** Opens a page with one building of its own: `machine`, `works` or `strike`. */
 async function set(id) {
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } }); p.on('pageerror', e => console.log(String(e).slice(0, 900)))
-  await p.route('**/rooms/*', r => { const f = new URL(r.request().url()).pathname.split('/').pop(); return id === 'machine' && f.startsWith('machine') ? r.fulfill({ path: from + f }) : id === 'strike' && !/_\d\d/.test(f) ? r.fulfill({ path: from + f.replace('works', 'strike') }) : r.continue() }); await p.goto(base + '/ink')
+  await p.route('**/rooms/*', r => { const f = new URL(r.request().url()).pathname.split('/').pop(); return id === 'machine' && f.startsWith('machine') ? r.fulfill({ path: from + f }) : id === 'strike' && /^works[-.]/.test(f) ? r.fulfill({ path: from + f.replace('works', 'strike') }) : r.continue() }); await p.route('**/src/works/gl.ts*', async r => { const a = await r.fetch(); return r.fulfill({ response: a, body: (await a.text()).replace(/^const known = .*$/m, 'const known = {}') }) }); await p.goto(base + '/ink')
   await p.evaluate(async id => {
     const { ROOMS } = await import('/src/works/rooms.ts'), { Building } = await import('/src/works/building.ts'), all = [...ROOMS]
     const machine = { id: 'machine', lights: ['gold', 'cold', 'core', 'ledA', 'ledB'], mix: { gold: 1, cold: 1.25, core: 1, ledA: 1, ledB: 1 }, exposure: 1.6, focus: [330, 150], rain: 0, slots: 0, rig: { fill: '42326f', key: [{ light: 'gold', from: [0, 1, 0], color: 'ffb050', power: 1 }], rim: [{ light: 'cold', from: [0, 1, 0], color: '9db4ff', power: 1 }] } }
@@ -45,6 +45,10 @@ try {
     p = await set('strike'); u = await url(p, 1, { ...FACE, dim: { lamp: .55, hot: .7, cold: .8 }, rest: true }); webp(u, root + 'site/public/pass.webp', 400, 225, '120,40,520,265', 80); await p.close()
     p = await set('works'); u = await url(p, 1, { up: 5, rest: true, gaze: [0, 0] }); webp(u, root + 'site/public/rooms/still-works.webp', 640, 300, '0,0,640,300', 80); webp(u, root + 'site/public/shift.png', 1200, 630, '64,0,635,300'); await p.close()
     p = await set('attic'); await wait(1500); u = await url(p, 9, {}); webp(u, root + 'site/public/rooms/still-attic.webp', 640, 300, '0,0,640,300', 80)
+  } else if (mode === 'play') { // the cat at the anvil, moved picture by picture: where the hammer is, when it lands, where she looks
+    const cues = JSON.parse(readFileSync(a1, 'utf8')), p = await set('strike'); mkdirSync(a2, { recursive: true })
+    await p.evaluate(() => { const S = h.smith; S.break = 9; S.tick = dt => { for (const s of S.sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy -= 420 * dt; s.k -= dt * s.fade } S.sparks = S.sparks.filter(s => s.k > 0); S.lift = window.cue.lift; S.flash = window.cue.flash; if (window.cue.hit) S.fresh = 24 } })
+    for (const [i, cue] of cues.entries()) { const u = await p.evaluate(cue => { window.cue = cue; return shoot(cue.t, cue).toDataURL('image/png') }, cue); writeFileSync(`${a2}/${String(i).padStart(4, '0')}.png`, Buffer.from(u.split(',')[1], 'base64')) }
   } else {
     mkdirSync(out, { recursive: true }); const sets = {}, t0 = mode === 'one' ? Math.round(Number(a1) * FPS) / FPS : Number(a1 ?? 0), t1 = mode === 'one' ? t0 + .5 / FPS : Number(a2 ?? TOTAL); let start = 0, n = 0
     for (const s of SHOTS) {
