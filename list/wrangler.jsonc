@@ -3,8 +3,11 @@
   "name": "qink-list",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
-  "vars": { "SITES": "https://qinks.app https://www.qinks.app https://qink.onrender.com" },
+  // POST is what the waiting room goes by until the list has answered it once
+  "vars": { "SITES": "https://qinks.app https://www.qinks.app https://qink.onrender.com", "POST": "https://x.com/Qinknft/status/2137851618221801972" },
   "routes": [{ "pattern": "list.qinks.app", "custom_domain": true }],
   "workers_dev": true,
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  "migrations": [{ "tag": "room", "new_sqlite_classes": ["Room"] }],
   "d1_databases": [{ "binding": "DB", "database_name": "qink-list", "database_id": "a6095a79-7546-4862-b829-ac9b3652f4a9" }]
 }

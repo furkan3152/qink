@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
-import worker, { keccak, post, signer } from './worker.js'
+import worker, { Room, keccak, post, signer } from './worker.js'
 const need = createRequire(new URL('../site/package.json', import.meta.url)), { keccak256, toHex } = need('viem'), { privateKeyToAccount, generatePrivateKey } = need('viem/accounts')
 for (const n of [0, 1, 135, 136, 137, 300]) { const b = new Uint8Array(n).map((_, i) => i * 7); assert.equal(toHex(keccak(b)), keccak256(b)) }
 for (let i = 0; i < 40; i++) { const a = privateKeyToAccount(generatePrivateKey()), m = 'Q!NK ş ' + i, s = await a.signMessage({ message: m }); assert.equal(signer(m, s), a.address.toLowerCase()); assert.notEqual(signer(m + '.', s), a.address.toLowerCase()) }
@@ -13,7 +13,10 @@ assert.equal(signer('x', '0x' + '00'.repeat(65)), null); assert.equal(post('http
 const sql = new DatabaseSync(':memory:'); sql.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'))
 const made = (q, a = []) => ({ bind: (...b) => made(q, b), run: async () => sql.prepare(q).all(...a), all: async () => ({ results: sql.prepare(q).all(...a) }), first: async () => sql.prepare(q).get(...a) ?? null })
 const DB = { prepare: q => made(q), batch: async l => { sql.exec('BEGIN'); try { const o = []; for (const s of l) o.push(await s.all()); sql.exec('COMMIT'); return o } catch (e) { sql.exec('ROLLBACK'); throw e } } }
-const env = { DB, SALT: 's', SITES: 'https://q.test', CODE: createHash('sha256').update('open-sesame').digest('hex') }
+const box = new DatabaseSync(':memory:'), ctx = { at: null, storage: { sql: { exec: (q, ...a) => { const r = box.prepare(q).all(...a); return { toArray: () => r } } }, getAlarm: async () => ctx.at, setAlarm: async t => { ctx.at = t } } }
+const ROOM = { idFromName: n => n, get: () => ({ fetch: (u, o) => waitingRoom.fetch(new Request(u, o)) }) }
+const env = { DB, ROOM, SALT: 's', SITES: 'https://q.test', CODE: createHash('sha256').update('open-sesame').digest('hex') }
+const waitingRoom = new Room(ctx, env)
 const ask = async (at, b, { token, origin = 'https://q.test', ip = '1.1.1.1' } = {}) => { const [m, p] = at.split(' '), r = await worker.fetch(new Request('https://w.test' + p, { method: m, headers: { Origin: origin, 'CF-Connecting-IP': ip, ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: m === 'POST' ? JSON.stringify(b ?? {}) : undefined }), env), j = await r.json(); return j.error ?? j }
 const row = (h, w, k, over = {}) => ({ handle: '@' + h, wallet: '0x' + w.repeat(40), quote: `https://x.com/${h}/status/9000${k}1`, reply: `https://x.com/${h}/status/9000${k}2?s=20`, seal: 'ABCDEF01', ...over })
 
@@ -34,7 +37,12 @@ assert.equal(await ask('POST /admin/wallet', await prove(a)), 'stranger'); asser
 const p = await prove(a), old = token; token = (await ask('POST /admin/admins', p, { token })).token; assert.equal(await ask('POST /admin/wallet', p), 'stale'); assert.equal(await ask('GET /admin/list', null, { token: old }), 'door'); assert.equal(await ask('POST /admin/code', { code: 'open-sesame' }), 'code-off')
 await ask('POST /admin/admins', { wallet: z.address }, { token }); const zt = (await ask('POST /admin/wallet', await prove(z))).token; assert.ok(zt); assert.equal(await ask('POST /admin/admins', { wallet: a.address, remove: true }, { token }), 'yourself'); await ask('POST /admin/admins', { wallet: z.address, remove: true }, { token }); assert.equal(await ask('GET /admin/list', null, { token: zt }), 'door')
 assert.equal(await ask('POST /admin/wallet', { ...(await prove(z)), wallet: a.address }), 'signature'); await ask('POST /admin/remove', { id: 2 }, { token }); const tally = () => Object.fromEntries(sql.prepare('SELECT state, n FROM tally WHERE n').all().map(r => [r.state, r.n])), real = () => Object.fromEntries(sql.prepare('SELECT state, COUNT(*) AS n FROM list GROUP BY state').all().map(r => [r.state, r.n])); assert.deepEqual(tally(), real()); assert.ok(Object.keys(real()).length)
-const asked = []; { const p = DB.prepare; DB.prepare = q => { asked.push(q); return p(q) }; await ask('POST /admin/settings', { open: true }, { token }); asked.length = 0; await ask('GET /state'); await ask('GET /state'); assert.equal(asked.length, 1); assert.ok(!/list/.test(asked[0])); DB.prepare = p }
+// the list goes away: names wait, nobody is lost, nobody gets in twice
+{ await ask('POST /admin/settings', { open: true }, { token }); const p = DB.prepare, off = () => { DB.prepare = () => { throw new Error('limit') } }, on = () => { DB.prepare = p }, had = sql.prepare('SELECT * FROM list LIMIT 1').get()
+  off(); assert.equal((await ask('GET /state')).open, true); assert.deepEqual(await ask('POST /join', row('wai', '7', 71)), { number: 0 }); assert.deepEqual(await ask('POST /join', row('wai', '7', 71)), { number: 0 }); assert.equal(await ask('POST /join', row('wai', '8', 72)), 'handle-taken'); assert.equal(await ask('POST /join', row('wau', '7', 73)), 'wallet-taken'); assert.equal(await ask('POST /join', row('wau', '9', 71, { quote: 'https://x.com/other/status/900011' })), 'quote-other')
+  assert.deepEqual(await ask('POST /join', row(had.handle, '6', 74)), { number: 0 }); assert.deepEqual(await ask('POST /mine', { handle: 'wai', wallet: '0x' + '7'.repeat(40) }), { number: 0, state: 'new' }); assert.equal(await ask('POST /mine', { handle: had.handle, wallet: had.wallet }), 'broken'); assert.ok(ctx.at)
+  await waitingRoom.alarm(); on(); const n = sql.prepare('SELECT COUNT(*) AS n FROM list').get().n; await waitingRoom.alarm(); await waitingRoom.alarm(); assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM list').get().n, n + 1); assert.ok((await ask('POST /mine', { handle: 'wai', wallet: '0x' + '7'.repeat(40) })).number > 0); assert.equal(await ask('POST /mine', { handle: had.handle, wallet: '0x' + '6'.repeat(40) }), 'handle-taken') }
+const asked = []; { const p = DB.prepare; DB.prepare = q => { asked.push(q); return p(q) }; await ask('POST /admin/settings', { open: true }, { token }); assert.ok(asked.length && !asked.some(q => /\blist\b/.test(q))); asked.length = 0; await ask('GET /state'); await ask('GET /state'); assert.equal(asked.length, 0); DB.prepare = p }
 { const got = (await ask('GET /admin/list', null, { token })).sums; assert.deepEqual(got, real()); sql.exec('ALTER TABLE tally RENAME TO gone'); assert.deepEqual((await ask('GET /admin/list', null, { token })).sums, real()); sql.exec('ALTER TABLE gone RENAME TO tally') }
 await ask('POST /admin/leave', {}, { token }); assert.equal(await ask('GET /admin/settings', null, { token }), 'door')
 console.log('the list holds')

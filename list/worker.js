@@ -1,3 +1,4 @@
+import { Room, room } from './room.js'
 // The list, kept in one small table. Visitors can add a row and ask about their own. Everything else needs an admin.
 const P = 2n ** 256n - 2n ** 32n - 977n, N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n
 const G = [0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798n, 0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8n, 1n]
@@ -59,21 +60,26 @@ async function proven(env, b, site) {
   const w = signer(say(n.n, site), String(b.sig ?? '')); if (!w || w !== String(b.wallet ?? '').toLowerCase()) throw new No('signature', 401); return w
 }
 
-let kept = null
+let kept = null, told = ''
+/** What somebody handed in, made plain, or the reason it cannot be right. */
+function checked(b, at) {
+  const handle = String(b.handle ?? '').trim().replace(/^@/, ''), wallet = String(b.wallet ?? '').trim().toLowerCase(), quote = post(b.quote), reply = post(b.reply), seal = String(b.seal ?? '').toUpperCase()
+  if (!HANDLE.test(handle)) throw new No('handle'); if (!WALLET.test(wallet) || /^0x0{40}$/.test(wallet)) throw new No('wallet'); if (!quote) throw new No('quote'); if (!reply) throw new No('reply'); if (quote.who !== handle.toLowerCase()) throw new No('quote-other'); if (reply.who !== handle.toLowerCase()) throw new No('reply-other')
+  if (quote.id === reply.id || quote.id === post(at)?.id || reply.id === post(at)?.id) throw new No('same'); if (!/^[0-9A-F]{8}$/.test(seal)) throw new No('seal')
+  return { handle, wallet, quote: quote.url, reply: reply.url, seal }
+}
 /** How many there are of each. Triggers keep the tally, so nothing is counted row by row. */
 async function sums(db) { const r = (await db.prepare('SELECT state, n FROM tally').all().catch(() => db.prepare('SELECT state, COUNT(*) AS n FROM list GROUP BY state').all())).results; return Object.fromEntries(r.filter(x => x.n).map(x => [x.state, x.n])) }
 const doors = {
   // every visit asks this, so it must never read the list itself, and it is kept for a moment
   async 'GET /state'({ env }) {
     if (kept && kept.until > Date.now()) return kept.v
-    try { const s = await settings(env.DB), on = s.open === '1' && Boolean(s.post); kept = { v: { open: on, post: on ? s.post : '' }, until: Date.now() + 15000 } } catch (e) { if (!kept) throw e; console.error(e) } return kept.v
+    try { const s = await settings(env.DB), on = s.open === '1' && Boolean(s.post); kept = { v: { open: on, post: on ? s.post : '' }, until: Date.now() + 15000 }; await tell(env, kept.v) } catch (e) { console.error(e); kept = { v: await room(env, 'state'), until: Date.now() + 15000 } } return kept.v
   },
   async 'POST /join'({ env, req, b }) {
     const s = await settings(env.DB); if (s.open !== '1' || !s.post) throw new No('shut', 403); await slow(env, req, 'join', 60, 3600)
-    const handle = String(b.handle ?? '').trim().replace(/^@/, ''), wallet = String(b.wallet ?? '').trim().toLowerCase(), quote = post(b.quote), reply = post(b.reply), seal = String(b.seal ?? '').toUpperCase()
-    if (!HANDLE.test(handle)) throw new No('handle'); if (!WALLET.test(wallet) || /^0x0{40}$/.test(wallet)) throw new No('wallet'); if (!quote) throw new No('quote'); if (!reply) throw new No('reply'); if (quote.who !== handle.toLowerCase()) throw new No('quote-other'); if (reply.who !== handle.toLowerCase()) throw new No('reply-other')
-    if (quote.id === reply.id || quote.id === post(s.post)?.id || reply.id === post(s.post)?.id) throw new No('same'); if (!/^[0-9A-F]{8}$/.test(seal)) throw new No('seal')
-    const r = await env.DB.prepare('INSERT INTO list (handle, wallet, quote, reply, seal, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id').bind(handle, wallet, quote.url, reply.url, seal, now()).first()
+    const { handle, wallet, quote, reply, seal } = checked(b, s.post)
+    const r = await env.DB.prepare('INSERT INTO list (handle, wallet, quote, reply, seal, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id').bind(handle, wallet, quote, reply, seal, now()).first()
     if (!r) throw new No((await env.DB.prepare('SELECT 1 FROM list WHERE handle = ?').bind(handle).first()) ? 'handle-taken' : (await env.DB.prepare('SELECT 1 FROM list WHERE wallet = ?').bind(wallet).first()) ? 'wallet-taken' : 'link-taken', 409); return { number: r.id }
   },
   // both halves are needed, so nobody can look up somebody else's wallet or name
@@ -94,7 +100,7 @@ const inside = {
   async 'GET /admin/settings'({ env, me }) { const s = await settings(env.DB); return { open: s.open === '1', post: s.post ?? '', code: s.code !== 'off', me: me.who, admins: (await env.DB.prepare('SELECT wallet, at FROM admins ORDER BY at').all()).results } },
   async 'POST /admin/settings'({ env, b }) {
     const s = await settings(env.DB), p = b.post === undefined ? post(s.post) : post(b.post); if (b.post && !p) throw new No('post'); if (b.open && !p) throw new No('post'); const w = []
-    if (b.post !== undefined) w.push(put(env.DB, 'post', p?.url ?? '')); if (b.open !== undefined) w.push(put(env.DB, 'open', b.open ? '1' : '0')); if (w.length) await env.DB.batch(w); kept = null; return {}
+    if (b.post !== undefined) w.push(put(env.DB, 'post', p?.url ?? '')); if (b.open !== undefined) w.push(put(env.DB, 'open', b.open ? '1' : '0')); if (w.length) await env.DB.batch(w); kept = null; await doors['GET /state']({ env }); return {}
   },
   /** The code is only there for the first visit. As soon as a wallet has proven itself, the code is dead. */
   async 'POST /admin/admins'({ env, b, me, site }) {
@@ -104,6 +110,23 @@ const inside = {
   },
   async 'POST /admin/leave'({ env, me }) { await env.DB.prepare('DELETE FROM sessions WHERE id = ?').bind(me.id).run(); return {} },
 }
+/** Keeps the waiting room up to date about whether the list is open. */
+async function tell(env, state) { const v = JSON.stringify(state); if (v !== told) try { await room(env, 'tell', { state }); told = v } catch (e) { console.error(e) } }
+const { 'POST /join': join, 'POST /mine': mine } = doors
+/** If the list does not answer, the name goes to the waiting room. Number 0 means that it is safe, but has no number yet. */
+doors['POST /join'] = async x => {
+  try { return await join(x) } catch (e) {
+    if (e instanceof No) throw e; console.error(e); const s = await room(x.env, 'state'); if (!s.open) throw new No('shut', 403)
+    const r = await room(x.env, 'wait', { row: checked(x.b, s.post), who: (await sha(x.env.SALT + (x.req.headers.get('CF-Connecting-IP') ?? ''))).slice(0, 24) }); if (r.error) throw new No(r.error, r.status); return { number: 0 }
+  }
+}
+doors['POST /mine'] = async x => {
+  try { return await mine(x) } catch (e) {
+    if (e instanceof No && e.message !== 'nobody') throw e; const r = await room(x.env, 'mine', { handle: String(x.b.handle ?? '').trim().replace(/^@/, ''), wallet: String(x.b.wallet ?? '').trim().toLowerCase() })
+    if (r.error) throw new No(r.error, r.status); if (r.waiting) return { number: 0, state: 'new' }; throw e
+  }
+}
+export { Room }
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), from = req.headers.get('Origin') ?? '', site = env.SITES.split(' ').includes(from) ? from : '', head = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin', ...(site ? { 'Access-Control-Allow-Origin': site, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' } : {}) }

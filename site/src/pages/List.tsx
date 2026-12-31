@@ -64,7 +64,7 @@ export function List() {
         </>)}
         {step === 3 && k.pass && <>
           <h2>{mine ? STATES[mine.state][0] : 'Looking you up'}</h2>
-          {mine && <><p>{STATES[mine.state][1]}</p><dl className="more"><dt>Name</dt><dd>@{k.pass.handle}</dd><dt>Number</dt><dd>{mine.number.toLocaleString('en')}</dd><dt>Seal</dt><dd>{k.pass.seal}</dd><dt>Wallet</dt><dd>{k.wallet!.slice(0, 6)}…{k.wallet!.slice(-4)}</dd></dl></>}
+          {mine && <><p>{mine.number ? STATES[mine.state][1] : 'Your name is written down and safe. The list is very busy, so your number comes later. Come back here to see it.'}</p><dl className="more"><dt>Name</dt><dd>@{k.pass.handle}</dd><dt>Number</dt><dd>{mine.number ? mine.number.toLocaleString('en') : 'Comes later today'}</dd><dt>Seal</dt><dd>{k.pass.seal}</dd><dt>Wallet</dt><dd>{k.wallet!.slice(0, 6)}…{k.wallet!.slice(-4)}</dd></dl></>}
           {bad && <p className="bad" role="alert">{bad}</p>}
           <Card pass={k.pass} />
           <div className="do"><a className="btn line" {...to('/ink')}>What the seal is made of</a></div>
