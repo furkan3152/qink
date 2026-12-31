@@ -44,7 +44,7 @@ const put = (db, k, v) => db.prepare('INSERT INTO settings (k, v) VALUES (?1, ?2
 /** Counts what somebody does within a window of time. Addresses are kept as a salted hash and forgotten after a day. */
 async function slow(env, req, what, most, span) {
   const who = (await sha(env.SALT + (req.headers.get('CF-Connecting-IP') ?? ''))).slice(0, 24), t = now(), k = `${what}:${who}:${Math.floor(t / span)}`
-  const r = await env.DB.prepare('INSERT INTO taps (k, n, until) VALUES (?1, 1, ?2) ON CONFLICT (k) DO UPDATE SET n = n + 1 RETURNING n').bind(k, t + span).first(); if (Math.random() < .02) await env.DB.prepare('DELETE FROM taps WHERE until < ?').bind(t).run(); if (r.n > most) throw new No('slow', 429)
+  const r = await env.DB.prepare('INSERT INTO taps (k, n, until) VALUES (?1, 1, ?2) ON CONFLICT (k) DO UPDATE SET n = n + 1 RETURNING n').bind(k, t + span).first(); if (Math.random() < .002) await env.DB.prepare('DELETE FROM taps WHERE until < ?').bind(t).run(); if (r.n > most) throw new No('slow', 429)
 }
 async function admin(env, req) {
   const t = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, ''); if (!/^[0-9a-f]{64}$/.test(t)) throw new No('door', 401)
@@ -59,8 +59,15 @@ async function proven(env, b, site) {
   const w = signer(say(n.n, site), String(b.sig ?? '')); if (!w || w !== String(b.wallet ?? '').toLowerCase()) throw new No('signature', 401); return w
 }
 
+let kept = null
+/** How many there are of each. Triggers keep the tally, so nothing is counted row by row. */
+async function sums(db) { const r = (await db.prepare('SELECT state, n FROM tally').all().catch(() => db.prepare('SELECT state, COUNT(*) AS n FROM list GROUP BY state').all())).results; return Object.fromEntries(r.filter(x => x.n).map(x => [x.state, x.n])) }
 const doors = {
-  async 'GET /state'({ env }) { const s = await settings(env.DB), c = await env.DB.prepare('SELECT COUNT(*) AS n FROM list').first(); return { open: s.open === '1' && Boolean(s.post), post: s.open === '1' ? s.post ?? '' : '', count: c.n } },
+  // every visit asks this, so it must never read the list itself, and it is kept for a moment
+  async 'GET /state'({ env }) {
+    if (kept && kept.until > Date.now()) return kept.v
+    try { const s = await settings(env.DB), on = s.open === '1' && Boolean(s.post); kept = { v: { open: on, post: on ? s.post : '' }, until: Date.now() + 15000 } } catch (e) { if (!kept) throw e; console.error(e) } return kept.v
+  },
   async 'POST /join'({ env, req, b }) {
     const s = await settings(env.DB); if (s.open !== '1' || !s.post) throw new No('shut', 403); await slow(env, req, 'join', 60, 3600)
     const handle = String(b.handle ?? '').trim().replace(/^@/, ''), wallet = String(b.wallet ?? '').trim().toLowerCase(), quote = post(b.quote), reply = post(b.reply), seal = String(b.seal ?? '').toUpperCase()
@@ -78,15 +85,16 @@ const doors = {
 }
 const inside = {
   async 'GET /admin/list'({ env, url }) {
-    const q = url.searchParams, state = q.get('state') ?? '', find = `%${(q.get('find') ?? '').trim().replace(/^@/, '').replace(/[\\%_]/g, '\\$&')}%`, after = Number(q.get('after')) || 0
-    const [rows, sums] = await env.DB.batch([env.DB.prepare("SELECT * FROM list WHERE (?1 = '' OR state = ?1) AND (handle LIKE ?2 ESCAPE '\\' OR wallet LIKE ?2 ESCAPE '\\' OR seal LIKE ?2 ESCAPE '\\') AND id > ?3 ORDER BY id LIMIT 100").bind(state, find, after), env.DB.prepare('SELECT state, COUNT(*) AS n FROM list GROUP BY state')]); return { rows: rows.results, sums: Object.fromEntries(sums.results.map(r => [r.state, r.n])) }
+    const q = url.searchParams, state = q.get('state') ?? '', find = (q.get('find') ?? '').trim().replace(/^@/, ''), w = ['id > ?'], a = [Number(q.get('after')) || 0]
+    if (state) { w.push('state = ?'); a.push(state) } if (find) { w.push("(handle LIKE ? ESCAPE '\\' OR wallet LIKE ? ESCAPE '\\' OR seal LIKE ? ESCAPE '\\')"); const f = `%${find.replace(/[\\%_]/g, '\\$&')}%`; a.push(f, f, f) }
+    return { rows: (await env.DB.prepare(`SELECT * FROM list WHERE ${w.join(' AND ')} ORDER BY id LIMIT 100`).bind(...a).all()).results, sums: await sums(env.DB) }
   },
   async 'POST /admin/mark'({ env, b }) { const ids = (Array.isArray(b.ids) ? b.ids : []).filter(Number.isInteger).slice(0, 100); if (!ids.length || !['new', 'yes', 'no'].includes(b.state)) throw new No('mark'); await env.DB.batch(ids.map(i => env.DB.prepare('UPDATE list SET state = ? WHERE id = ?').bind(b.state, i))); return {} },
   async 'POST /admin/remove'({ env, b }) { if (!Number.isInteger(b.id)) throw new No('mark'); await env.DB.prepare('DELETE FROM list WHERE id = ?').bind(b.id).run(); return {} },
   async 'GET /admin/settings'({ env, me }) { const s = await settings(env.DB); return { open: s.open === '1', post: s.post ?? '', code: s.code !== 'off', me: me.who, admins: (await env.DB.prepare('SELECT wallet, at FROM admins ORDER BY at').all()).results } },
   async 'POST /admin/settings'({ env, b }) {
     const s = await settings(env.DB), p = b.post === undefined ? post(s.post) : post(b.post); if (b.post && !p) throw new No('post'); if (b.open && !p) throw new No('post'); const w = []
-    if (b.post !== undefined) w.push(put(env.DB, 'post', p?.url ?? '')); if (b.open !== undefined) w.push(put(env.DB, 'open', b.open ? '1' : '0')); if (w.length) await env.DB.batch(w); return {}
+    if (b.post !== undefined) w.push(put(env.DB, 'post', p?.url ?? '')); if (b.open !== undefined) w.push(put(env.DB, 'open', b.open ? '1' : '0')); if (w.length) await env.DB.batch(w); kept = null; return {}
   },
   /** The code is only there for the first visit. As soon as a wallet has proven itself, the code is dead. */
   async 'POST /admin/admins'({ env, b, me, site }) {
