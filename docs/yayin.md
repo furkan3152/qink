@@ -74,7 +74,7 @@ Bunun kapısı kodda değil, `/admin` sayfasında.
 
 1. `/admin` sayfasına giriş koduyla gir, **Cüzdanımı ekle**ye bas ve imzala. Kod o anda kapanır, bundan sonra yalnızca cüzdanla girilir. Ekipten başkasını adresiyle eklersin.
 2. Duyuruyu X'te paylaş (`docs/x.md`), linkini kutuya yapıştır, **Listeyi aç**a bas.
-3. Başvurular önüne düşer. Quote ve yoruma bakıp **Kabul** ya da **Ret** de. Site yalnızca iki linkin de yazılan kullanıcı adına ait olduğunu denetler; takibi, beğeniyi ve quote'taki kartı sen görürsün.
+3. Onay kendiliğinden gelir. Sunucu iki gönderinin yazılan kullanıcı adına ait olduğunu ve bizim gönderimizle ilgili olduğunu X'e sorar. Doğruysa **Kabul** olur, 2.222 kişi dolunca yeni gelenler **Sırada** bekler. X'in göstermediği gönderiler **Belirsiz**de kalır ve beş dakikada bir beşer beşer yeniden sorulur. Takibi, beğeniyi ve quote'taki kartı sunucu göremez; istersen **Kabul** ya da **Ret** ile elle değiştirirsin. Herkes durumunu `/check` sayfasında kullanıcı adıyla görür.
 4. **Kabul edilen cüzdanlar** düğmesi listeyi dosya olarak indirir, OpenSea Studio'daki ön mint aşamasına onu yüklersin.
 
 Sunucu `list/` klasöründe, Cloudflare'de çalışıyor. Site yeni bir alan adına taşınırsa yeni adresi sunucudaki `SITES` değerine ekle, yoksa başvurular reddedilir.

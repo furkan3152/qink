@@ -9,7 +9,7 @@ export class Room {
     this.sql.exec("CREATE INDEX IF NOT EXISTS waiting_open ON waiting (id) WHERE done = ''"); this.sql.exec('CREATE TABLE IF NOT EXISTS taps (k TEXT PRIMARY KEY, n INTEGER NOT NULL)'); this.sql.exec('CREATE TABLE IF NOT EXISTS says (k TEXT PRIMARY KEY, v TEXT NOT NULL)')
   }
   one(q, ...a) { return this.sql.exec(q, ...a).toArray()[0] ?? null }
-  async fetch(req) { const { what, ...x } = await req.json(); return new Response(JSON.stringify(await this[{ state: 'state', tell: 'tell', wait: 'wait', mine: 'mine' }[what]](x))) }
+  async fetch(req) { const { what, ...x } = await req.json(); return new Response(JSON.stringify(await this[{ state: 'state', tell: 'tell', wait: 'wait', mine: 'mine', known: 'known' }[what]](x))) }
   state() { const r = this.one("SELECT v FROM says WHERE k = 'state'"); return r ? JSON.parse(r.v) : { open: Boolean(this.env.POST), post: this.env.POST ?? '' } }
   tell({ state }) { const v = JSON.stringify(state); if (this.one("SELECT v FROM says WHERE k = 'state'")?.v !== v) this.sql.exec("INSERT INTO says (k, v) VALUES ('state', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v", v); return {} }
   async wait({ row: r, who }) {
@@ -20,6 +20,7 @@ export class Room {
     if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + AGAIN); return { waiting: true }
   }
   mine({ handle, wallet }) { const r = this.one('SELECT done FROM waiting WHERE handle = ? AND wallet = ?', handle, wallet); return !r || r.done === 'in' ? {} : r.done ? { error: r.done, status: 409 } : { waiting: true } }
+  known({ handle }) { return { waiting: this.one('SELECT done FROM waiting WHERE handle = ?', handle)?.done === '' } }
   /** Carries everybody over, first come first served. Whoever cannot be carried stays, and is tried again. */
   async alarm() {
     const db = this.env.DB; try {

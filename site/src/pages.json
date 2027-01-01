@@ -3,6 +3,7 @@
   "/cats": { "title": "All 3,333 cats, Q!NK", "about": "Every print in the collection on one wall. Sort them by coat, hat, mood or trade, and find the one without a twin." },
   "/vault": { "title": "The vault, Q!NK", "about": "One cat will open one vault. For now the cat is still building it.", "picture": "/works.png" },
   "/list": { "title": "Night shift wanted, Q!NK", "about": "A machine is being built that will work out wallet keys. A cat is building a post-quantum vault on Ink. The cat needs a night shift.", "picture": "/shift.png" },
+  "/check": { "title": "Am I on the list? Q!NK", "about": "Type your X username and see whether the night shift has your name.", "picture": "/shift.png" },
   "/ink": { "title": "How it holds, Q!NK", "about": "What the vault protects, what it does not, and how a signature made only of hashes works." },
   "/fhecat": { "title": "FheCat is now Q!NK", "about": "Why FheCat never reached mainnet, what we kept, and what the cats do now.", "picture": "/fhecat.png" },
   "/admin": { "title": "Kapı, Q!NK", "about": "" },

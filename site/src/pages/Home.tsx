@@ -46,7 +46,7 @@ export function Home({ status, preview, onAlarm }: { status: Status; preview: bo
         <p>3,333 of them, made of ink and living on Ink. Each one opens a vault for the day a quantum computer can sign with your wallet.</p>
         <div className="do">
           {DOORS.mint ? <a className="btn wide" href={LINKS.opensea}>Mint on OpenSea</a> : <a className="btn wide" {...to('/list')}>{list ? 'Join the night shift' : 'Night shift wanted'}</a>}
-          <a className="btn line" href="#wall" onClick={ride('wall')}>What is this?</a><a className="btn line" {...to('/cats')}>The cats</a>
+          <a className="btn line" href="#wall" onClick={ride('wall')}>What is this?</a><a className="btn line" {...to('/cats')}>The cats</a>{list && <a className="btn line" {...to('/check')}>Am I on the list?</a>}
         </div>
         <hr />
         <dl>{minted === null || !DOORS.mint ? <><dt>Mint</dt><dd>Not open yet</dd></> : <><dt>Minted</dt><dd>{minted.toLocaleString('en')} of {CATS.toLocaleString('en')}</dd></>}{!DOORS.mint && <><dt><a {...to('/list')}>The list</a></dt><dd>{list ? 'Open' : 'Opens on X'}</dd></>}<dt>Chain</dt><dd>Ink</dd></dl>

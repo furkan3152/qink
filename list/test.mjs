@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import assert from 'node:assert/strict'
-import worker, { Room, keccak, post, signer } from './worker.js'
+import worker, { Room, round, keccak, post, signer } from './worker.js'
 const need = createRequire(new URL('../site/package.json', import.meta.url)), { keccak256, toHex } = need('viem'), { privateKeyToAccount, generatePrivateKey } = need('viem/accounts')
 for (const n of [0, 1, 135, 136, 137, 300]) { const b = new Uint8Array(n).map((_, i) => i * 7); assert.equal(toHex(keccak(b)), keccak256(b)) }
 for (let i = 0; i < 40; i++) { const a = privateKeyToAccount(generatePrivateKey()), m = 'Q!NK ş ' + i, s = await a.signMessage({ message: m }); assert.equal(signer(m, s), a.address.toLowerCase()); assert.notEqual(signer(m + '.', s), a.address.toLowerCase()) }
@@ -20,8 +20,11 @@ const waitingRoom = new Room(ctx, env)
 const ask = async (at, b, { token, origin = 'https://q.test', ip = '1.1.1.1' } = {}) => { const [m, p] = at.split(' '), r = await worker.fetch(new Request('https://w.test' + p, { method: m, headers: { Origin: origin, 'CF-Connecting-IP': ip, ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: m === 'POST' ? JSON.stringify(b ?? {}) : undefined }), env), j = await r.json(); return j.error ?? j }
 // a post id as X makes them: the time, then the machine it was written on
 const t0 = Date.now() - 9000_000, at = (s, lane = 428) => String((BigInt(t0 + Math.round(s * 1000)) - 1288834974657n) << 22n | BigInt(lane) << 12n)
-const owner = new Map(), X = { down: false, asked: [] }
-globalThis.fetch = async u => { const id = /status\/(\d+)$/.exec(u)[1], who = owner.get(id) ?? 'eve'; X.asked.push(u); return X.down ? new Response('', { status: 429 }) : who === 'gone' ? new Response('', { status: 404 }) : Response.json({ author_url: 'https://x.com/' + who }) }
+const owner = new Map(), X = { down: false, asked: [], says: new Map(), leads: new Map() }
+globalThis.fetch = async u => {
+  X.asked.push(u); if (X.down) return new Response('', { status: 429 }); if (u.startsWith('https://t.co/')) { const l = X.leads.get(u); return l ? new Response('', { status: 301, headers: { Location: l } }) : new Response('', { status: 500 }) }
+  const id = /status\/(\d+)$/.exec(u)[1], who = owner.get(id) ?? 'eve'; return who === 'gone' ? new Response('', { status: 404 }) : Response.json({ author_url: 'https://x.com/' + who, html: `<blockquote><p lang="en">${X.says.get(id) ?? 'Hello Q!NK'}</p>${who}</blockquote>` })
+}
 const row = (h, w, k, over = {}) => (owner.set(at(k * 60), h).set(at(k * 60 + 20), h), { handle: '@' + h, wallet: '0x' + w.repeat(40), quote: `https://x.com/${h}/status/${at(k * 60)}`, reply: `https://x.com/${h}/status/${at(k * 60 + 20)}?s=20`, seal: 'ABCDEF01', ...over })
 
 assert.equal((await ask('GET /state')).open, false); assert.equal(await ask('POST /join', row('ann', 'a', 1)), 'shut')
@@ -30,17 +33,17 @@ assert.equal(await ask('POST /admin/code', { code: 'nope' }), 'code'); assert.eq
 let token = (await ask('POST /admin/code', { code: 'open-sesame' })).token
 assert.equal(await ask('POST /admin/settings', { open: true }, { token }), 'post'); assert.equal(await ask('POST /admin/settings', { post: 'https://evil.io' }, { token }), 'post')
 await ask('POST /admin/settings', { post: 'https://x.com/Qinknft/status/800000', open: true }, { token }); assert.deepEqual(await ask('GET /state'), { open: true, post: 'https://x.com/Qinknft/status/800000' })
-assert.deepEqual(await ask('POST /join', row('ann', 'a', 1)), { number: 1 })
+assert.deepEqual(await ask('POST /join', row('ann', 'a', 1)), { number: 1, state: 'yes' })
 for (const [b, e] of [[row('ANN', 'b', 8), 'handle-taken'], [row('bob', 'a', 2), 'wallet-taken'], [row('bob', 'b', 2, { quote: 'https://x.com/ann/status/9000' }), 'quote'], [row('bob', 'b', 2, { quote: 'https://x.com/ann/status/90001' }), 'quote-other'], [row('bob', 'b', 2, { reply: `https://x.com/bob/status/${at(120)}` }), 'same'], [row('bob', '0', 2), 'wallet'], [row('bo b', 'b', 2), 'handle'], [row('bob', 'b', 2, { seal: '<b>' }), 'seal']]) assert.equal(await ask('POST /join', b), e)
-assert.deepEqual(await ask('POST /join', row('bob', 'b', 2)), { number: 2 }); assert.deepEqual(await ask('POST /mine', { handle: 'Ann', wallet: '0x' + 'A'.repeat(40) }), { number: 1, state: 'new' }); assert.equal(await ask('POST /mine', { handle: 'ann', wallet: '0x' + 'b'.repeat(40) }), 'nobody')
+assert.deepEqual(await ask('POST /join', row('bob', 'b', 2)), { number: 2, state: 'yes' }); assert.deepEqual(await ask('POST /mine', { handle: 'Ann', wallet: '0x' + 'A'.repeat(40) }), { number: 1, state: 'yes' }); assert.equal(await ask('POST /mine', { handle: 'ann', wallet: '0x' + 'b'.repeat(40) }), 'nobody')
 for (let i = 0; i < 62; i++) await ask('POST /join', {}, { ip: '2.2.2.2' }); assert.equal(await ask('POST /join', row('cat', 'c', 3), { ip: '2.2.2.2' }), 'slow')
-await ask('POST /admin/mark', { ids: [1], state: 'yes' }, { token }); assert.deepEqual((await ask('GET /admin/list?state=yes', null, { token })).rows.map(r => r.handle), ['ann']); assert.equal((await ask('GET /admin/list?find=%25', null, { token })).rows.length, 0); assert.equal((await ask('GET /admin/list?find=BOB', null, { token })).rows.length, 1)
+await ask('POST /admin/mark', { ids: [2], state: 'no' }, { token }); assert.deepEqual((await ask('GET /admin/list?state=yes', null, { token })).rows.map(r => r.handle), ['ann']); assert.equal((await ask('GET /admin/list?find=%25', null, { token })).rows.length, 0); assert.equal((await ask('GET /admin/list?find=BOB', null, { token })).rows.length, 1)
 // links that nobody can have written: before our post, in the future, or both at once by a machine that X does not have
 { const pair = (q, r) => ({ quote: 'https://x.com/eve/status/' + q, reply: 'https://x.com/eve/status/' + r }), old = { open: true, post: 'https://x.com/Qinknft/status/' + at(0) }; await ask('POST /admin/settings', old, { token })
   for (const [q, r] of [[at(-60), at(99)], ['123456', '123457'], [at(50), at(99999)], [at(50, 7), at(51)], [at(50, 7), at(52, 900)]]) assert.equal(await ask('POST /join', row('eve', 'e', 5, pair(q, r)), { ip: '5.5.5.5' }), 'unreal')
   // posts that X does not know, or knows as somebody else's; and X not answering at all
   const no = row('eve', 'e', 5); owner.set(at(300), 'gone'); assert.equal(await ask('POST /join', no, { ip: '5.5.5.5' }), 'unseen'); owner.set(at(300), 'ann'); assert.equal(await ask('POST /join', no, { ip: '5.5.5.5' }), 'quote-other'); owner.set(at(300), 'eve').set(at(320), 'ann'); assert.equal(await ask('POST /join', no, { ip: '5.5.5.5' }), 'reply-other'); assert.ok(!X.asked.some(u => /eve|ann/.test(u)))
-  X.down = true; const yes = await ask('POST /join', no, { ip: '5.5.5.5' }); X.down = false; assert.ok(yes.number); await ask('POST /admin/remove', { id: yes.number }, { token })
+  X.down = true; const yes = await ask('POST /join', no, { ip: '5.5.5.5' }); X.down = false; assert.ok(yes.number); assert.equal(yes.state, 'new'); await ask('POST /admin/remove', { id: yes.number }, { token })
   // somebody quick, and somebody whose name a machine used first
   const bot = await ask('POST /join', row('eve', 'e', 5, pair(at(50), at(52))), { ip: '5.5.5.5' }); assert.ok(bot.number); await ask('POST /admin/mark', { ids: [bot.number], state: 'bot' }, { token }); assert.equal(await ask('POST /mine', { handle: 'eve', wallet: '0x' + 'e'.repeat(40) }), 'nobody')
   const eve = await ask('POST /join', row('eve', 'd', 6), { ip: '5.5.5.5' }); assert.ok(eve.number); assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM list WHERE handle = 'eve'").get().n, 1); assert.equal(await ask('POST /join', row('eve', 'f', 7), { ip: '5.5.5.5' }), 'handle-taken'); await ask('POST /admin/remove', { id: eve.number }, { token }) }
@@ -57,5 +60,21 @@ assert.equal(await ask('POST /admin/wallet', { ...(await prove(z)), wallet: a.ad
   await waitingRoom.alarm(); on(); const n = sql.prepare('SELECT COUNT(*) AS n FROM list').get().n; await waitingRoom.alarm(); await waitingRoom.alarm(); assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM list').get().n, n + 1); assert.ok((await ask('POST /mine', { handle: 'wai', wallet: '0x' + '7'.repeat(40) })).number > 0); assert.equal(await ask('POST /mine', { handle: had.handle, wallet: '0x' + '6'.repeat(40) }), 'handle-taken') }
 const asked = []; { const p = DB.prepare; DB.prepare = q => { asked.push(q); return p(q) }; await ask('POST /admin/settings', { open: true }, { token }); assert.ok(asked.length && !asked.some(q => /\blist\b/.test(q))); asked.length = 0; await ask('GET /state'); await ask('GET /state'); assert.equal(asked.length, 0); DB.prepare = p }
 { const got = (await ask('GET /admin/list', null, { token })).sums; assert.deepEqual(got, real()); sql.exec('ALTER TABLE tally RENAME TO gone'); assert.deepEqual((await ask('GET /admin/list', null, { token })).sums, real()); sql.exec('ALTER TABLE gone RENAME TO tally') }
+// looked up by name only: where it stands, and nothing else
+{ const check = (h, ip = '6.6.6.6') => ask('POST /check', { handle: h }, { ip }), put = (id, t) => X.says.set(id, t), said = (k, a, b = 'gm') => { put(at(k * 60), a); put(at(k * 60 + 20), b) }, ids = h => sql.prepare('SELECT id, state FROM list WHERE handle = ?').get(h), go = (h, w, k) => ask('POST /join', row(h, w, k), { ip: '6.6.6.7' })
+  await go('ann', 'a', 1); assert.deepEqual(await check('@ANN'), { state: 'yes' }); assert.equal(await check('no one'), 'handle'); assert.equal(await check('ghost'), 'nobody'); sql.exec("UPDATE list SET state = 'bot' WHERE handle = 'ann'"); assert.equal(await check('ann'), 'nobody'); sql.exec("UPDATE list SET state = 'yes' WHERE handle = 'ann'")
+  // posts of their own that have nothing to do with us, a quote known by its link, and a link that does not answer
+  said(80, 'Buy this <a href="https://t.co/aa">https://t.co/aa</a>'); X.leads.set('https://t.co/aa', 'https://else.io/'); assert.equal(await go('elon', '1', 80), 'elsewhere'); said(80, 'gm'); assert.equal(await go('elon', '1', 80), 'elsewhere')
+  X.leads.set('https://t.co/aa', `https://twitter.com/Qinknft/status/${at(0)}`); said(80, 'wow <a href="https://t.co/aa">https://t.co/aa</a>'); assert.equal((await go('elon', '1', 80)).state, 'yes'); said(81, 'wow https://t.co/bb'); const late = await go('late', '2', 81); assert.equal(late.state, 'new'); assert.deepEqual(await check('late'), { state: 'new' })
+  // asked again later, and nothing changes for somebody who signs up twice
+  await round(env); await round(env); assert.equal(ids('late').state, 'new'); X.leads.set('https://t.co/bb', 'https://qinks.app/list'); await round(env); await round(env); assert.equal(ids('late').state, 'yes'); assert.deepEqual(await go('late', '2', 82), { number: late.number, state: 'yes' })
+  // new links replace those nobody could confirm and keep the number, but a stranger cannot push out somebody who is in
+  X.down = true; const one = await go('fix', '3', 83), two = await go('typo', '4', 84); X.down = false; assert.equal(one.state, 'new'); assert.deepEqual(await go('fix', '3', 85), { number: one.number, state: 'yes' }); assert.equal((await go('right', '4', 86)).state, 'yes'); assert.equal(ids('typo'), undefined); assert.equal(await go('late', '5', 87), 'handle-taken'); assert.equal(await go('other', '2', 88), 'wallet-taken'); assert.ok(two.number)
+  X.down = true; const weak = await go('weak', '5', 89); X.down = false; assert.equal(await go('late', '5', 90), 'handle-taken'); assert.equal(ids('weak').id, weak.number)
+  // 2,222 places, then a line, then the first in line
+  const yes = () => real().yes, fill = sql.prepare("INSERT INTO list (handle, wallet, quote, reply, seal, state, at) VALUES (?1, ?1, ?1, ?1, 'x', 'yes', 1)"); for (let i = yes(); i < 2221; i++) fill.run('f' + i); await round(env); await round(env); assert.equal(yes(), 2222); assert.equal(ids('weak').state, 'yes'); assert.equal((await go('l1', '8', 91)).state, 'line'); assert.equal((await go('l2', '9', 92)).state, 'line'); await round(env); assert.equal(yes(), 2222)
+  sql.exec("DELETE FROM list WHERE handle = 'weak'"); await round(env); assert.equal(yes(), 2222); assert.equal(ids('l1').state, 'yes'); assert.equal(ids('l2').state, 'line'); assert.deepEqual(await check('l2'), { state: 'line' }); assert.deepEqual(tally(), real())
+  const p = DB.prepare; DB.prepare = () => { throw new Error('limit') }; assert.equal(await check('ann'), 'busy'); assert.deepEqual(await go('wet', 'f', 93), { number: 0 }); assert.deepEqual(await check('wet'), { state: 'new' }); DB.prepare = p; await waitingRoom.alarm(); await round(env); await round(env); assert.equal(ids('wet').state, 'line')
+  let last; for (let i = 0; i < 125; i++) last = await check('ann', '7.7.7.7'); assert.equal(last, 'slow'); sql.exec("DELETE FROM list WHERE seal = 'x'") }
 await ask('POST /admin/leave', {}, { token }); assert.equal(await ask('GET /admin/settings', null, { token }), 'door')
 console.log('the list holds')

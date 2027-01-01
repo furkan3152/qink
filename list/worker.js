@@ -74,14 +74,39 @@ function checked(b, at, lanes) {
   if (quote.id === reply.id || quote.id === post(at)?.id || reply.id === post(at)?.id) throw new No('same'); if (!written(quote.id, reply.id, post(at)?.id ?? 0, lanes)) throw new No('unreal'); if (!/^[0-9A-F]{8}$/.test(seal)) throw new No('seal')
   return { handle, wallet, quote: quote.url, reply: reply.url, seal }
 }
-const looked = new WeakSet()
-/** Asks X whose posts these are. It only hears the two numbers. If X itself does not answer, nobody is turned away for it. */
-async function seen(b, { handle, quote, reply }) {
-  if (looked.has(b)) return
-  const whose = async url => { try { const r = await fetch('https://publish.x.com/oembed?omit_script=1&dnt=1&url=https://x.com/i/status/' + post(url).id, { signal: AbortSignal.timeout(7000) }); return r.status === 404 ? '' : r.ok ? String((await r.json()).author_url).split('/').pop().toLowerCase() : null } catch { return null } }
-  const [q, r] = await Promise.all([whose(quote), whose(reply)]), me = handle.toLowerCase()
-  if (q === '' || r === '') throw new No('unseen'); if (q !== null && q !== me) throw new No('quote-other'); if (r !== null && r !== me) throw new No('reply-other'); looked.add(b)
+/** How many places there are for people. Whoever comes after that waits in line. */
+const PLACES = 2222, looked = new WeakMap(), ABOUT = /q[!i]nk|the night shift|quantum vault/i, US = /\/\/(?:www\.)?(?:(?:x|twitter)\.com\/Qinknft|qinks\.app)\b/i
+const PLACE = `CASE WHEN COALESCE((SELECT n FROM tally WHERE state = 'yes'), 0) < ${PLACES} THEN 'yes' ELSE 'line' END`
+/** What X says about a post: whose it is and what is in it. '' is a post that X does not show, null is X not answering. X only hears the number. */
+async function about(url) {
+  try { const r = await fetch('https://publish.x.com/oembed?omit_script=1&dnt=1&url=https://x.com/i/status/' + post(url).id, { signal: AbortSignal.timeout(7000) }); if (r.status === 404) return ''; if (!r.ok) return null; const j = await r.json(); return { who: String(j.author_url).split('/').pop().toLowerCase(), says: /<p[^>]*>([^]*)<\/p>/.exec(j.html ?? '')?.[1] ?? '' } } catch { return null }
 }
+/** Are these posts about us? Every quote carries a short link, and X says where that one leads. null is not knowing. */
+async function ours(says, at) {
+  if (says.some(t => ABOUT.test(t.replace(/<[^>]+>/g, ' ')))) return true
+  const links = [...new Set(says.flatMap(t => t.match(/https:\/\/t\.co\/\w+/g) ?? []))].slice(0, 5), to = await Promise.all(links.map(async l => { try { const r = await fetch(l, { redirect: 'manual', signal: AbortSignal.timeout(7000) }); return r.status >= 300 && r.status < 400 ? r.headers.get('Location') ?? '' : r.ok ? await r.text() : null } catch { return null } }))
+  return to.some(t => t && (t.includes(post(at).id) || US.test(t))) || (to.includes(null) ? null : false)
+}
+async function look({ handle, quote, reply }, at) {
+  const [q, r] = await Promise.all([about(quote), about(reply)]), me = handle.toLowerCase(), own = [q, r].filter(p => p && p.who === me)
+  return { q, r, me, sure: own.length ? await ours(own.map(p => p.says), at) : q === null || r === null ? null : false }
+}
+/** Turns away what cannot be a person who wrote about us. True means that X has confirmed it. If X does not answer, nobody is turned away for it: they are looked at again later. */
+async function seen(b, row, at) {
+  if (looked.has(b)) return looked.get(b); const { q, r, me, sure } = await look(row, at)
+  if (q === '' || r === '') throw new No('unseen'); if (q && q.who !== me) throw new No('quote-other'); if (r && r.who !== me) throw new No('reply-other'); if (sure === false && q && r) throw new No('elsewhere'); looked.set(b, sure === true); return sure === true
+}
+/** Every few minutes: free places go to the line, and names that X could not confirm are asked about again, a few at a time. */
+export async function round(env) {
+  const db = env.DB, s = await settings(db); if (!s.post) return
+  await db.prepare(`UPDATE list SET state = 'yes' WHERE id IN (SELECT id FROM list WHERE state = 'line' ORDER BY id LIMIT MAX(0, ${PLACES} - COALESCE((SELECT n FROM tally WHERE state = 'yes'), 0)))`).run()
+  const from = Number(s.round) || 0, rows = (await db.prepare("SELECT id, handle, quote, reply FROM list WHERE state = 'new' AND id > ? ORDER BY id LIMIT 5").bind(from).all()).results
+  for (const r of rows) if ((await look(r, s.post)).sure) await db.prepare(`UPDATE list SET state = ${PLACE} WHERE id = ? AND state = 'new'`).bind(r.id).run()
+  const next = rows.length === 5 ? rows[4].id : 0; if (next !== from) await put(db, 'round', String(next)).run()
+}
+let taps = new Map(), minute = 0
+/** Looking somebody up is counted in memory only, so that it never uses up what signing up needs. */
+function quick(req) { const m = Math.floor(Date.now() / 60000), who = req.headers.get('CF-Connecting-IP') ?? ''; if (m !== minute) { minute = m; taps = new Map() } const n = (taps.get(who) ?? 0) + 1; taps.set(who, n); if (n > 120) throw new No('slow', 429) }
 /** How many there are of each. Triggers keep the tally, so nothing is counted row by row. */
 async function sums(db) { const r = (await db.prepare('SELECT state, n FROM tally').all().catch(() => db.prepare('SELECT state, COUNT(*) AS n FROM list GROUP BY state').all())).results; return Object.fromEntries(r.filter(x => x.n).map(x => [x.state, x.n])) }
 const doors = {
@@ -91,10 +116,20 @@ const doors = {
     try { const s = await settings(env.DB), on = s.open === '1' && Boolean(s.post); kept = { v: { open: on, post: on ? s.post : '' }, until: Date.now() + 15000 }; await tell(env, kept.v) } catch (e) { console.error(e); kept = { v: await room(env, 'state'), until: Date.now() + 15000 } } return kept.v
   },
   async 'POST /join'({ env, req, b }) {
-    const s = await settings(env.DB); if (s.open !== '1' || !s.post) throw new No('shut', 403); await slow(env, req, 'join', 60, 3600)
-    const row = checked(b, s.post, env.LANES), { handle, wallet, quote, reply, seal } = row; await seen(b, row); await clear(env.DB, { handle, wallet, quote, reply })
-    const r = await env.DB.prepare('INSERT INTO list (handle, wallet, quote, reply, seal, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id').bind(handle, wallet, quote, reply, seal, now()).first()
-    if (!r) throw new No((await env.DB.prepare('SELECT 1 FROM list WHERE handle = ?').bind(handle).first()) ? 'handle-taken' : (await env.DB.prepare('SELECT 1 FROM list WHERE wallet = ?').bind(wallet).first()) ? 'wallet-taken' : 'link-taken', 409); return { number: r.id }
+    const db = env.DB, s = await settings(db); if (s.open !== '1' || !s.post) throw new No('shut', 403); await slow(env, req, 'join', 60, 3600)
+    const row = checked(b, s.post, env.LANES), { handle, wallet, quote, reply, seal } = row, sure = await seen(b, row, s.post), same = '(handle = ?1 OR wallet = ?2 OR quote = ?3 OR reply = ?4)'; await clear(db, row)
+    // whoever X confirms goes before a row that nobody could confirm, and keeps the number of their own
+    const old = sure ? await db.prepare("SELECT id, at FROM list WHERE handle = ? AND wallet = ? AND state = 'new'").bind(handle, wallet).first() : null, add = db.prepare(`INSERT INTO list (id, handle, wallet, quote, reply, seal, at, state) VALUES (?8, ?1, ?2, ?3, ?4, ?5, ?6, CASE WHEN ?7 = 0 THEN 'new' ELSE ${PLACE} END) ON CONFLICT DO NOTHING RETURNING id, state`).bind(handle, wallet, quote, reply, seal, old?.at ?? now(), sure ? 1 : 0, old?.id ?? null)
+    const r = sure ? (await db.batch([db.prepare(`DELETE FROM list WHERE +state = 'new' AND ${same} AND NOT EXISTS (SELECT 1 FROM list WHERE +state <> 'new' AND ${same})`).bind(handle, wallet, quote, reply), add]))[1].results[0] : await add.first(); if (r) return { number: r.id, state: r.state }
+    // the same person again, perhaps from another phone
+    const me = await db.prepare('SELECT id, state FROM list WHERE handle = ? AND wallet = ?').bind(handle, wallet).first(); if (me) return { number: me.id, state: me.state }
+    throw new No((await db.prepare('SELECT 1 FROM list WHERE handle = ?').bind(handle).first()) ? 'handle-taken' : (await db.prepare('SELECT 1 FROM list WHERE wallet = ?').bind(wallet).first()) ? 'wallet-taken' : 'link-taken', 409)
+  },
+  // a name is enough to ask, so the answer is only where that name stands: never the wallet, and never why
+  async 'POST /check'({ env, req, b }) {
+    quick(req); const handle = String(b.handle ?? '').trim().replace(/^@/, ''); if (!HANDLE.test(handle)) throw new No('handle'); let r, lost = false
+    try { r = await env.DB.prepare('SELECT state FROM list WHERE handle = ?').bind(handle).first() } catch (e) { console.error(e); lost = true }
+    if (r && r.state !== 'bot') return { state: r.state }; if ((await room(env, 'known', { handle })).waiting) return { state: 'new' }; throw lost ? new No('busy', 503) : new No('nobody', 404)
   },
   // both halves are needed, so nobody can look up somebody else's wallet or name
   async 'POST /mine'({ env, req, b }) { await slow(env, req, 'mine', 200, 3600); const r = await env.DB.prepare('SELECT id, state FROM list WHERE handle = ? AND wallet = ?').bind(String(b.handle ?? '').trim().replace(/^@/, ''), String(b.wallet ?? '').trim().toLowerCase()).first(); if (!r || r.state === 'bot') throw new No('nobody', 404); return { number: r.id, state: r.state } },
@@ -109,7 +144,7 @@ const inside = {
     if (state) { w.push('state = ?'); a.push(state) } if (find) { w.push("(handle LIKE ? ESCAPE '\\' OR wallet LIKE ? ESCAPE '\\' OR seal LIKE ? ESCAPE '\\')"); const f = `%${find.replace(/[\\%_]/g, '\\$&')}%`; a.push(f, f, f) }
     return { rows: (await env.DB.prepare(`SELECT * FROM list WHERE ${w.join(' AND ')} ORDER BY id LIMIT 100`).bind(...a).all()).results, sums: await sums(env.DB) }
   },
-  async 'POST /admin/mark'({ env, b }) { const ids = (Array.isArray(b.ids) ? b.ids : []).filter(Number.isInteger).slice(0, 100); if (!ids.length || !['new', 'yes', 'no', 'bot'].includes(b.state)) throw new No('mark'); await env.DB.batch(ids.map(i => env.DB.prepare('UPDATE list SET state = ? WHERE id = ?').bind(b.state, i))); return {} },
+  async 'POST /admin/mark'({ env, b }) { const ids = (Array.isArray(b.ids) ? b.ids : []).filter(Number.isInteger).slice(0, 100); if (!ids.length || !['new', 'yes', 'line', 'no', 'bot'].includes(b.state)) throw new No('mark'); await env.DB.batch(ids.map(i => env.DB.prepare('UPDATE list SET state = ? WHERE id = ?').bind(b.state, i))); return {} },
   async 'POST /admin/remove'({ env, b }) { if (!Number.isInteger(b.id)) throw new No('mark'); await env.DB.prepare('DELETE FROM list WHERE id = ?').bind(b.id).run(); return {} },
   async 'GET /admin/settings'({ env, me }) { const s = await settings(env.DB); return { open: s.open === '1', post: s.post ?? '', code: s.code !== 'off', me: me.who, admins: (await env.DB.prepare('SELECT wallet, at FROM admins ORDER BY at').all()).results } },
   async 'POST /admin/settings'({ env, b }) {
@@ -131,7 +166,7 @@ const { 'POST /join': join, 'POST /mine': mine } = doors
 doors['POST /join'] = async x => {
   try { return await join(x) } catch (e) {
     if (e instanceof No) throw e; console.error(e); const s = await room(x.env, 'state'); if (!s.open) throw new No('shut', 403)
-    const row = checked(x.b, s.post, x.env.LANES); await seen(x.b, row); const r = await room(x.env, 'wait', { row, who: (await sha(x.env.SALT + (x.req.headers.get('CF-Connecting-IP') ?? ''))).slice(0, 24) }); if (r.error) throw new No(r.error, r.status); return { number: 0 }
+    const row = checked(x.b, s.post, x.env.LANES); await seen(x.b, row, s.post); const r = await room(x.env, 'wait', { row, who: (await sha(x.env.SALT + (x.req.headers.get('CF-Connecting-IP') ?? ''))).slice(0, 24) }); if (r.error) throw new No(r.error, r.status); return { number: 0 }
   }
 }
 doors['POST /mine'] = async x => {
@@ -142,6 +177,7 @@ doors['POST /mine'] = async x => {
 }
 export { Room }
 export default {
+  async scheduled(_, env) { await round(env) },
   async fetch(req, env) {
     const url = new URL(req.url), from = req.headers.get('Origin') ?? '', site = env.SITES.split(' ').includes(from) ? from : '', head = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin', ...(site ? { 'Access-Control-Allow-Origin': site, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' } : {}) }
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: head })

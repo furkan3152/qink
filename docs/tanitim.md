@@ -234,6 +234,7 @@ Denetim yapılana kadar kasayı bir kedi ve cep harçlığı için düşün.
 | **Tek kedi** `/cats/389` | Büyük portre, üç hali, özellikleri ve kaç kedide bulunduğu, ikizi. Bir tuşla o kedinin afişi iniyor. Link paylaşılınca o kedinin resmi çıkar |
 | **Kasa** `/vault` | Şimdilik şantiye. "Lend a paw" düğmesine her basışta kedi çekici bir kez indiriyor, üç vuruşta halkaya bir parça ekleniyor. Kasalar açılınca gerçek kasa ekranı |
 | **Liste** `/list` | Mint listesi. Açılana kadar boş bir kâğıt, ilk sırayı kedi patisiyle imzalamış |
+| **Liste kontrolü** `/check` | X kullanıcı adını yazan listede olup olmadığını görür. Onaylıysa kedisi uyanık, değilse uyuyor |
 | **Nasıl dayanıyor** `/ink` | Tekniğin sade anlatımı. Burada iki mürekkebi karıştırıp ayırmayı deneyebilirsin |
 | **Hikâye** `/fhecat` | FheCat'ten Q!NK'e geçiş. Kaydırdıkça eski kedinin üstüne yenisi basılıyor |
 | **Yayın masası** `/desk` | Kontratları tarayıcı cüzdanıyla kurma ekranı. Türkçe, koleksiyon sahibi için |
