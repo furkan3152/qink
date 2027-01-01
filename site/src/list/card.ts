@@ -4,7 +4,7 @@ import { partner, unpack, type Pass } from './seal'
 
 export const CARD = { w: 1600, h: 900 }
 const SIGN = "'Sofia Sans Extra Condensed Variable'", TEXT = "'Sofia Sans Condensed Variable'", INK = '#0d0b18', PAPER = '#ffd21f'
-const load = async (src: string) => { const i = new Image(); i.src = src; await i.decode(); return i }
+export const load = async (src: string) => { const i = new Image(); i.src = src; await i.decode(); return i }
 
 const rest = () => new Promise(r => setTimeout(r)), W0 = 1352, H0 = 700
 /** The speckled paper is the same for everybody. It is made once, a little at a time, so that the page never waits for it. */
@@ -36,7 +36,7 @@ async function drawPass(c: HTMLCanvasElement, pass: Pass) {
   // two strips of tape
   g.fillStyle = 'rgba(244,227,184,.82)'; for (const [tx, ty, a] of [[-w / 2 + 34, -h / 2 + 6, -.62], [w / 2 - 34, -h / 2 + 6, .62]]) { g.save(); g.translate(tx, ty); g.rotate(a); g.fillRect(-74, -21, 148, 42); g.restore() } g.restore()
 }
-const picture = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('The picture could not be made'))), 'image/png'))
+export const picture = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob(b => (b ? ok(b) : no(new Error('The picture could not be made'))), 'image/png'))
 
 let last: { of: Pass; file: Promise<Blob> } | null = null
 /** The pass as a file. The same pass is only drawn once. */
