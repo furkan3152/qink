@@ -1,5 +1,5 @@
 {
-  // CODE (sha-256 of the entry code) and SALT are secrets: `wrangler secret put CODE`
+  // CODE (sha-256 of the entry code), SALT and LANES (which machine numbers real posts carry) are secrets: `wrangler secret put CODE`
   "name": "qink-list",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",

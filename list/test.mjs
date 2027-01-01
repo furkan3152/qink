@@ -15,10 +15,12 @@ const made = (q, a = []) => ({ bind: (...b) => made(q, b), run: async () => sql.
 const DB = { prepare: q => made(q), batch: async l => { sql.exec('BEGIN'); try { const o = []; for (const s of l) o.push(await s.all()); sql.exec('COMMIT'); return o } catch (e) { sql.exec('ROLLBACK'); throw e } } }
 const box = new DatabaseSync(':memory:'), ctx = { at: null, storage: { sql: { exec: (q, ...a) => { const r = box.prepare(q).all(...a); return { toArray: () => r } } }, getAlarm: async () => ctx.at, setAlarm: async t => { ctx.at = t } } }
 const ROOM = { idFromName: n => n, get: () => ({ fetch: (u, o) => waitingRoom.fetch(new Request(u, o)) }) }
-const env = { DB, ROOM, SALT: 's', SITES: 'https://q.test', CODE: createHash('sha256').update('open-sesame').digest('hex') }
+const env = { DB, ROOM, LANES: '400-450', SALT: 's', SITES: 'https://q.test', CODE: createHash('sha256').update('open-sesame').digest('hex') }
 const waitingRoom = new Room(ctx, env)
 const ask = async (at, b, { token, origin = 'https://q.test', ip = '1.1.1.1' } = {}) => { const [m, p] = at.split(' '), r = await worker.fetch(new Request('https://w.test' + p, { method: m, headers: { Origin: origin, 'CF-Connecting-IP': ip, ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: m === 'POST' ? JSON.stringify(b ?? {}) : undefined }), env), j = await r.json(); return j.error ?? j }
-const row = (h, w, k, over = {}) => ({ handle: '@' + h, wallet: '0x' + w.repeat(40), quote: `https://x.com/${h}/status/9000${k}1`, reply: `https://x.com/${h}/status/9000${k}2?s=20`, seal: 'ABCDEF01', ...over })
+// a post id as X makes them: the time, then the machine it was written on
+const t0 = Date.now() - 9000_000, at = (s, lane = 428) => String((BigInt(t0 + Math.round(s * 1000)) - 1288834974657n) << 22n | BigInt(lane) << 12n)
+const row = (h, w, k, over = {}) => ({ handle: '@' + h, wallet: '0x' + w.repeat(40), quote: `https://x.com/${h}/status/${at(k * 60)}`, reply: `https://x.com/${h}/status/${at(k * 60 + 20)}?s=20`, seal: 'ABCDEF01', ...over })
 
 assert.equal((await ask('GET /state')).open, false); assert.equal(await ask('POST /join', row('ann', 'a', 1)), 'shut')
 for (const at of ['GET /admin/list', 'GET /admin/settings', 'POST /admin/mark', 'POST /admin/remove', 'POST /admin/settings', 'POST /admin/admins']) { assert.equal(await ask(at), 'door'); assert.equal(await ask(at, {}, { token: 'f'.repeat(64) }), 'door') }
@@ -27,10 +29,16 @@ let token = (await ask('POST /admin/code', { code: 'open-sesame' })).token
 assert.equal(await ask('POST /admin/settings', { open: true }, { token }), 'post'); assert.equal(await ask('POST /admin/settings', { post: 'https://evil.io' }, { token }), 'post')
 await ask('POST /admin/settings', { post: 'https://x.com/Qinknft/status/800000', open: true }, { token }); assert.deepEqual(await ask('GET /state'), { open: true, post: 'https://x.com/Qinknft/status/800000' })
 assert.deepEqual(await ask('POST /join', row('ann', 'a', 1)), { number: 1 })
-for (const [b, e] of [[row('ANN', 'b', 2), 'handle-taken'], [row('bob', 'a', 2), 'wallet-taken'], [row('bob', 'b', 2, { quote: 'https://x.com/ann/status/9000' }), 'quote'], [row('bob', 'b', 2, { quote: 'https://x.com/ann/status/90001' }), 'quote-other'], [row('bob', 'b', 2, { reply: 'https://x.com/bob/status/900021' }), 'same'], [row('bob', '0', 2), 'wallet'], [row('bo b', 'b', 2), 'handle'], [row('bob', 'b', 2, { seal: '<b>' }), 'seal']]) assert.equal(await ask('POST /join', b), e)
+for (const [b, e] of [[row('ANN', 'b', 2), 'handle-taken'], [row('bob', 'a', 2), 'wallet-taken'], [row('bob', 'b', 2, { quote: 'https://x.com/ann/status/9000' }), 'quote'], [row('bob', 'b', 2, { quote: 'https://x.com/ann/status/90001' }), 'quote-other'], [row('bob', 'b', 2, { reply: `https://x.com/bob/status/${at(120)}` }), 'same'], [row('bob', '0', 2), 'wallet'], [row('bo b', 'b', 2), 'handle'], [row('bob', 'b', 2, { seal: '<b>' }), 'seal']]) assert.equal(await ask('POST /join', b), e)
 assert.deepEqual(await ask('POST /join', row('bob', 'b', 2)), { number: 2 }); assert.deepEqual(await ask('POST /mine', { handle: 'Ann', wallet: '0x' + 'A'.repeat(40) }), { number: 1, state: 'new' }); assert.equal(await ask('POST /mine', { handle: 'ann', wallet: '0x' + 'b'.repeat(40) }), 'nobody')
 for (let i = 0; i < 62; i++) await ask('POST /join', {}, { ip: '2.2.2.2' }); assert.equal(await ask('POST /join', row('cat', 'c', 3), { ip: '2.2.2.2' }), 'slow')
 await ask('POST /admin/mark', { ids: [1], state: 'yes' }, { token }); assert.deepEqual((await ask('GET /admin/list?state=yes', null, { token })).rows.map(r => r.handle), ['ann']); assert.equal((await ask('GET /admin/list?find=%25', null, { token })).rows.length, 0); assert.equal((await ask('GET /admin/list?find=BOB', null, { token })).rows.length, 1)
+// links that nobody can have written: before our post, in the future, or both at once by a machine that X does not have
+{ const pair = (q, r) => ({ quote: 'https://x.com/eve/status/' + q, reply: 'https://x.com/eve/status/' + r }), old = { open: true, post: 'https://x.com/Qinknft/status/' + at(0) }; await ask('POST /admin/settings', old, { token })
+  for (const [q, r] of [[at(-60), at(99)], ['123456', '123457'], [at(50), at(99999)], [at(50, 7), at(51)], [at(50, 7), at(52, 900)]]) assert.equal(await ask('POST /join', row('eve', 'e', 5, pair(q, r)), { ip: '5.5.5.5' }), 'unreal')
+  // somebody quick, and somebody whose name a machine used first
+  const bot = await ask('POST /join', row('eve', 'e', 5, pair(at(50), at(52))), { ip: '5.5.5.5' }); assert.ok(bot.number); await ask('POST /admin/mark', { ids: [bot.number], state: 'bot' }, { token }); assert.equal(await ask('POST /mine', { handle: 'eve', wallet: '0x' + 'e'.repeat(40) }), 'nobody')
+  const eve = await ask('POST /join', row('eve', 'd', 6), { ip: '5.5.5.5' }); assert.ok(eve.number); assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM list WHERE handle = 'eve'").get().n, 1); assert.equal(await ask('POST /join', row('eve', 'f', 7), { ip: '5.5.5.5' }), 'handle-taken'); await ask('POST /admin/remove', { id: eve.number }, { token }) }
 // the first wallet kills the code
 const a = privateKeyToAccount(generatePrivateKey()), z = privateKeyToAccount(generatePrivateKey()), prove = async w => { const n = await ask('POST /admin/nonce'); return { nonce: n.nonce, wallet: w.address, sig: await w.signMessage({ message: n.message }) } }
 assert.equal(await ask('POST /admin/wallet', await prove(a)), 'stranger'); assert.equal(await ask('POST /admin/admins', { wallet: z.address }, { token }), 'sign-first')

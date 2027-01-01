@@ -1,4 +1,4 @@
-import { Room, room } from './room.js'
+import { Room, clear, room } from './room.js'
 // The list, kept in one small table. Visitors can add a row and ask about their own. Everything else needs an admin.
 const P = 2n ** 256n - 2n ** 32n - 977n, N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n
 const G = [0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798n, 0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8n, 1n]
@@ -62,10 +62,16 @@ async function proven(env, b, site) {
 
 let kept = null, told = ''
 /** What somebody handed in, made plain, or the reason it cannot be right. */
-function checked(b, at) {
+const wrote = id => Number((BigInt(id) >> 22n) + 1288834974657n) / 1000
+/** A post on X carries its own time. Was this pair really written after ours, before now, and by hand? */
+function written(q, r, at, lanes) {
+  const near = Math.abs(wrote(q) - wrote(r)) <= 3, own = id => { const n = Number(BigInt(id) >> 12n & 1023n); return String(lanes ?? '').split(' ').some(x => { const [a, b] = x.split('-').map(Number); return n >= a && n <= b }) }
+  return [q, r].every(id => BigInt(id) > BigInt(at) && wrote(id) < now() + 120) && !(near && !(own(q) && own(r)))
+}
+function checked(b, at, lanes) {
   const handle = String(b.handle ?? '').trim().replace(/^@/, ''), wallet = String(b.wallet ?? '').trim().toLowerCase(), quote = post(b.quote), reply = post(b.reply), seal = String(b.seal ?? '').toUpperCase()
   if (!HANDLE.test(handle)) throw new No('handle'); if (!WALLET.test(wallet) || /^0x0{40}$/.test(wallet)) throw new No('wallet'); if (!quote) throw new No('quote'); if (!reply) throw new No('reply'); if (quote.who !== handle.toLowerCase()) throw new No('quote-other'); if (reply.who !== handle.toLowerCase()) throw new No('reply-other')
-  if (quote.id === reply.id || quote.id === post(at)?.id || reply.id === post(at)?.id) throw new No('same'); if (!/^[0-9A-F]{8}$/.test(seal)) throw new No('seal')
+  if (quote.id === reply.id || quote.id === post(at)?.id || reply.id === post(at)?.id) throw new No('same'); if (!written(quote.id, reply.id, post(at)?.id ?? 0, lanes)) throw new No('unreal'); if (!/^[0-9A-F]{8}$/.test(seal)) throw new No('seal')
   return { handle, wallet, quote: quote.url, reply: reply.url, seal }
 }
 /** How many there are of each. Triggers keep the tally, so nothing is counted row by row. */
@@ -78,12 +84,12 @@ const doors = {
   },
   async 'POST /join'({ env, req, b }) {
     const s = await settings(env.DB); if (s.open !== '1' || !s.post) throw new No('shut', 403); await slow(env, req, 'join', 60, 3600)
-    const { handle, wallet, quote, reply, seal } = checked(b, s.post)
+    const { handle, wallet, quote, reply, seal } = checked(b, s.post, env.LANES); await clear(env.DB, { handle, wallet, quote, reply })
     const r = await env.DB.prepare('INSERT INTO list (handle, wallet, quote, reply, seal, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id').bind(handle, wallet, quote, reply, seal, now()).first()
     if (!r) throw new No((await env.DB.prepare('SELECT 1 FROM list WHERE handle = ?').bind(handle).first()) ? 'handle-taken' : (await env.DB.prepare('SELECT 1 FROM list WHERE wallet = ?').bind(wallet).first()) ? 'wallet-taken' : 'link-taken', 409); return { number: r.id }
   },
   // both halves are needed, so nobody can look up somebody else's wallet or name
-  async 'POST /mine'({ env, req, b }) { await slow(env, req, 'mine', 200, 3600); const r = await env.DB.prepare('SELECT id, state FROM list WHERE handle = ? AND wallet = ?').bind(String(b.handle ?? '').trim().replace(/^@/, ''), String(b.wallet ?? '').trim().toLowerCase()).first(); if (!r) throw new No('nobody', 404); return { number: r.id, state: r.state } },
+  async 'POST /mine'({ env, req, b }) { await slow(env, req, 'mine', 200, 3600); const r = await env.DB.prepare('SELECT id, state FROM list WHERE handle = ? AND wallet = ?').bind(String(b.handle ?? '').trim().replace(/^@/, ''), String(b.wallet ?? '').trim().toLowerCase()).first(); if (!r || r.state === 'bot') throw new No('nobody', 404); return { number: r.id, state: r.state } },
   async 'GET /admin/how'({ env }) { return { code: (await settings(env.DB)).code !== 'off' } },
   async 'POST /admin/code'({ env, req, b }) { await slow(env, req, 'code', 8, 900); if ((await settings(env.DB)).code === 'off') throw new No('code-off', 403); if ((await sha(String(b.code ?? '').trim())) !== env.CODE) throw new No('code', 401); return enter(env, 'code') },
   async 'POST /admin/nonce'({ env, req, site }) { await slow(env, req, 'nonce', 40, 900); const n = fresh().slice(0, 32); await env.DB.batch([env.DB.prepare('DELETE FROM nonces WHERE until < ?').bind(now()), env.DB.prepare('INSERT INTO nonces (n, until) VALUES (?, ?)').bind(n, now() + 600)]); return { nonce: n, message: say(n, site) } },
@@ -95,7 +101,7 @@ const inside = {
     if (state) { w.push('state = ?'); a.push(state) } if (find) { w.push("(handle LIKE ? ESCAPE '\\' OR wallet LIKE ? ESCAPE '\\' OR seal LIKE ? ESCAPE '\\')"); const f = `%${find.replace(/[\\%_]/g, '\\$&')}%`; a.push(f, f, f) }
     return { rows: (await env.DB.prepare(`SELECT * FROM list WHERE ${w.join(' AND ')} ORDER BY id LIMIT 100`).bind(...a).all()).results, sums: await sums(env.DB) }
   },
-  async 'POST /admin/mark'({ env, b }) { const ids = (Array.isArray(b.ids) ? b.ids : []).filter(Number.isInteger).slice(0, 100); if (!ids.length || !['new', 'yes', 'no'].includes(b.state)) throw new No('mark'); await env.DB.batch(ids.map(i => env.DB.prepare('UPDATE list SET state = ? WHERE id = ?').bind(b.state, i))); return {} },
+  async 'POST /admin/mark'({ env, b }) { const ids = (Array.isArray(b.ids) ? b.ids : []).filter(Number.isInteger).slice(0, 100); if (!ids.length || !['new', 'yes', 'no', 'bot'].includes(b.state)) throw new No('mark'); await env.DB.batch(ids.map(i => env.DB.prepare('UPDATE list SET state = ? WHERE id = ?').bind(b.state, i))); return {} },
   async 'POST /admin/remove'({ env, b }) { if (!Number.isInteger(b.id)) throw new No('mark'); await env.DB.prepare('DELETE FROM list WHERE id = ?').bind(b.id).run(); return {} },
   async 'GET /admin/settings'({ env, me }) { const s = await settings(env.DB); return { open: s.open === '1', post: s.post ?? '', code: s.code !== 'off', me: me.who, admins: (await env.DB.prepare('SELECT wallet, at FROM admins ORDER BY at').all()).results } },
   async 'POST /admin/settings'({ env, b }) {
@@ -117,7 +123,7 @@ const { 'POST /join': join, 'POST /mine': mine } = doors
 doors['POST /join'] = async x => {
   try { return await join(x) } catch (e) {
     if (e instanceof No) throw e; console.error(e); const s = await room(x.env, 'state'); if (!s.open) throw new No('shut', 403)
-    const r = await room(x.env, 'wait', { row: checked(x.b, s.post), who: (await sha(x.env.SALT + (x.req.headers.get('CF-Connecting-IP') ?? ''))).slice(0, 24) }); if (r.error) throw new No(r.error, r.status); return { number: 0 }
+    const r = await room(x.env, 'wait', { row: checked(x.b, s.post, x.env.LANES), who: (await sha(x.env.SALT + (x.req.headers.get('CF-Connecting-IP') ?? ''))).slice(0, 24) }); if (r.error) throw new No(r.error, r.status); return { number: 0 }
   }
 }
 doors['POST /mine'] = async x => {

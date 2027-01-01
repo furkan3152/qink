@@ -5,10 +5,10 @@ import { partner } from '../list/seal'
 import { address, hasWallet, signed } from '../list/wallet'
 
 /** The door behind the list. Only for the people who run it, so it speaks Turkish. */
-type Row = { id: number; handle: string; wallet: string; quote: string; reply: string; seal: string; state: 'new' | 'yes' | 'no'; at: number }
+type Row = { id: number; handle: string; wallet: string; quote: string; reply: string; seal: string; state: 'new' | 'yes' | 'no' | 'bot'; at: number }
 type Rules = { open: boolean; post: string; code: boolean; me: string; admins: { wallet: string; at: number }[] }
 const SAID: Record<string, string> = { code: 'Kod yanlış.', 'code-off': 'Kod kapatıldı. Artık yalnızca cüzdanla giriliyor.', slow: 'Çok fazla deneme oldu. 15 dakika sonra tekrar dene.', stranger: 'Bu cüzdan yönetici değil.', stale: 'İmzanın süresi doldu. Tekrar dene.', signature: 'İmza bu cüzdana ait değil. Akıllı cüzdanlar burada çalışmaz.', post: 'Önce X gönderisinin linkini gir (x.com/Qinknft/status/…).', wallet: 'Bu bir cüzdan adresi değil.', yourself: 'Kendini çıkaramazsın.', 'sign-first': 'Önce kendi cüzdanını ekle.', silent: 'Sunucu cevap vermedi. Biraz sonra tekrar dene.' }
-const NAMES = { new: 'Bekliyor', yes: 'Kabul', no: 'Ret' } as const, KEY = 'qink-door', short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
+const NAMES = { new: 'Bekliyor', yes: 'Kabul', no: 'Ret', bot: 'Bot' } as const, KEY = 'qink-door', short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
 const say = (e: unknown) => (e instanceof Refused ? SAID[e.code] ?? 'Olmadı. Tekrar dene.' : (e as { code?: number }).code === 4001 ? 'Cüzdanda reddettin.' : (e as Error).message || 'Olmadı. Tekrar dene.')
 const prove = async () => { const wallet = (await address()).toLowerCase(), n = await fetchList<{ nonce: string; message: string }>('POST /admin/nonce', {}); return { wallet, nonce: n.nonce, sig: await signed(wallet, n.message) } }
 
@@ -43,7 +43,7 @@ function Office({ token, enter }: { token: string; enter: (t: string) => void })
     <main className="office">
       <aside><div className="sheet">
         <h1>Vardiya</h1>
-        <dl><dt>Toplam başvuru</dt><dd>{all.toLocaleString('tr')}</dd><dt>Bekliyor</dt><dd>{(sums.new ?? 0).toLocaleString('tr')}</dd><dt>Kabul</dt><dd>{(sums.yes ?? 0).toLocaleString('tr')}</dd><dt>Ret</dt><dd>{(sums.no ?? 0).toLocaleString('tr')}</dd></dl>
+        <dl><dt>Toplam başvuru</dt><dd>{all.toLocaleString('tr')}</dd><dt>Bekliyor</dt><dd>{(sums.new ?? 0).toLocaleString('tr')}</dd><dt>Kabul</dt><dd>{(sums.yes ?? 0).toLocaleString('tr')}</dd><dt>Ret</dt><dd>{(sums.no ?? 0).toLocaleString('tr')}</dd><dt>Bot, sayılmadı</dt><dd>{(sums.bot ?? 0).toLocaleString('tr')}</dd></dl>
         {bad && <p className="bad" role="alert">{bad}</p>}{note && <p className="quiet more" role="status">{note}</p>}
         {rules && <>
           <hr /><h3>{rules.open ? 'Liste açık' : 'Liste kapalı'}</h3>
@@ -59,7 +59,7 @@ function Office({ token, enter }: { token: string; enter: (t: string) => void })
         </>}
       </div></aside>
       <section>
-        <div className="sieve"><div className="nights" role="group" aria-label="Durum">{([['new', 'Bekliyor'], ['yes', 'Kabul'], ['no', 'Ret'], ['', 'Hepsi']] as const).map(([s, n]) => <button key={n} aria-pressed={state === s} onClick={() => setState(s)}>{n}</button>)}</div><input value={find} onChange={e => setFind(e.target.value)} placeholder="İsim, cüzdan ya da mühür" aria-label="Ara" />{state === 'new' && rows.length > 1 && <button className="btn" onClick={() => { if (confirm(`Ekrandaki ${rows.length} başvurunun hepsi kabul edilsin mi?`)) void go(async () => { for (let i = 0; i < rows.length; i += 100) await mark(rows.slice(i, i + 100).map(r => r.id), 'yes') }) }}>Ekrandakileri kabul et</button>}</div>
+        <div className="sieve"><div className="nights" role="group" aria-label="Durum">{([['new', 'Bekliyor'], ['yes', 'Kabul'], ['no', 'Ret'], ['bot', 'Bot'], ['', 'Hepsi']] as const).map(([s, n]) => <button key={n} aria-pressed={state === s} onClick={() => setState(s)}>{n}</button>)}</div><input value={find} onChange={e => setFind(e.target.value)} placeholder="İsim, cüzdan ya da mühür" aria-label="Ara" />{state === 'new' && rows.length > 1 && <button className="btn" onClick={() => { if (confirm(`Ekrandaki ${rows.length} başvurunun hepsi kabul edilsin mi?`)) void go(async () => { for (let i = 0; i < rows.length; i += 100) await mark(rows.slice(i, i + 100).map(r => r.id), 'yes') }) }}>Ekrandakileri kabul et</button>}</div>
         {rows.length ? <ul className="rows">{rows.map(r => <Line key={r.id} r={r} mark={s => mark([r.id], s)} remove={() => { if (confirm(`@${r.handle} tamamen silinsin mi? Bu geri alınmaz.`)) void go(async () => { await ask('POST /admin/remove', { id: r.id }); await load() }) }} />)}</ul> : <p className="none">Burada başvuru yok.</p>}
         {more && <div className="do dark"><button className="btn" onClick={() => go(() => load(rows[rows.length - 1].id))}>Sonraki 100</button></div>}
       </section>

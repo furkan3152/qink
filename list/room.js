@@ -1,4 +1,6 @@
 // The waiting room. When the list cannot be reached, names are written down here and carried over as soon as it answers.
+/** A name that only a machine has used so far is free for whoever it belongs to. The + keeps it from walking through every bot. */
+export const clear = (db, r) => db.prepare("DELETE FROM list WHERE +state = 'bot' AND (handle = ? OR wallet = ? OR quote = ? OR reply = ?)").bind(r.handle, r.wallet, r.quote, r.reply).run()
 const now = () => Math.floor(Date.now() / 1000), AGAIN = 10 * 60 * 1000
 export class Room {
   constructor(ctx, env) {
@@ -24,7 +26,7 @@ export class Room {
       for (;;) {
         const rows = this.sql.exec("SELECT * FROM waiting WHERE done = '' ORDER BY id LIMIT 50").toArray(); if (!rows.length) { this.sql.exec('DELETE FROM taps'); return }
         for (const r of rows) {
-          let done = 'in'; if (!(await db.prepare('INSERT INTO list (handle, wallet, quote, reply, seal, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id').bind(r.handle, r.wallet, r.quote, r.reply, r.seal, r.at).first())) {
+          let done = 'in'; await clear(db, r); if (!(await db.prepare('INSERT INTO list (handle, wallet, quote, reply, seal, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id').bind(r.handle, r.wallet, r.quote, r.reply, r.seal, r.at).first())) {
             const h = await db.prepare('SELECT wallet FROM list WHERE handle = ?').bind(r.handle).first(); done = h ? (h.wallet === r.wallet ? 'in' : 'handle-taken') : (await db.prepare('SELECT 1 FROM list WHERE wallet = ?').bind(r.wallet).first()) ? 'wallet-taken' : 'link-taken'
           }
           this.sql.exec('UPDATE waiting SET done = ? WHERE id = ?', done, r.id)
