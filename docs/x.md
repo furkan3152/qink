@@ -186,3 +186,13 @@ Görseller `site/scripts/posts.mjs` ile üretilir. 9 ve 10 mint gününe kalır.
 > In 60 blocks a block that doesnt exist yet picks the order. Not even us can pick it
 >
 > After that go find your twin 🫟
+
+## Botlar elendi
+
+Görsel: `brand/x/bots-out.png` (yeniden yapmak için `scenes/magnet.py`). Sahnede tam 6.284 teneke kedi var.
+
+> 6,284 bots tried to get on the list.
+>
+> All 6,284 are off it.
+>
+> Every sign-up was checked. Real cats stay.
