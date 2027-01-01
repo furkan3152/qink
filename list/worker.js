@@ -74,6 +74,14 @@ function checked(b, at, lanes) {
   if (quote.id === reply.id || quote.id === post(at)?.id || reply.id === post(at)?.id) throw new No('same'); if (!written(quote.id, reply.id, post(at)?.id ?? 0, lanes)) throw new No('unreal'); if (!/^[0-9A-F]{8}$/.test(seal)) throw new No('seal')
   return { handle, wallet, quote: quote.url, reply: reply.url, seal }
 }
+const looked = new WeakSet()
+/** Asks X whose posts these are. It only hears the two numbers. If X itself does not answer, nobody is turned away for it. */
+async function seen(b, { handle, quote, reply }) {
+  if (looked.has(b)) return
+  const whose = async url => { try { const r = await fetch('https://publish.x.com/oembed?omit_script=1&dnt=1&url=https://x.com/i/status/' + post(url).id, { signal: AbortSignal.timeout(7000) }); return r.status === 404 ? '' : r.ok ? String((await r.json()).author_url).split('/').pop().toLowerCase() : null } catch { return null } }
+  const [q, r] = await Promise.all([whose(quote), whose(reply)]), me = handle.toLowerCase()
+  if (q === '' || r === '') throw new No('unseen'); if (q !== null && q !== me) throw new No('quote-other'); if (r !== null && r !== me) throw new No('reply-other'); looked.add(b)
+}
 /** How many there are of each. Triggers keep the tally, so nothing is counted row by row. */
 async function sums(db) { const r = (await db.prepare('SELECT state, n FROM tally').all().catch(() => db.prepare('SELECT state, COUNT(*) AS n FROM list GROUP BY state').all())).results; return Object.fromEntries(r.filter(x => x.n).map(x => [x.state, x.n])) }
 const doors = {
@@ -84,7 +92,7 @@ const doors = {
   },
   async 'POST /join'({ env, req, b }) {
     const s = await settings(env.DB); if (s.open !== '1' || !s.post) throw new No('shut', 403); await slow(env, req, 'join', 60, 3600)
-    const { handle, wallet, quote, reply, seal } = checked(b, s.post, env.LANES); await clear(env.DB, { handle, wallet, quote, reply })
+    const row = checked(b, s.post, env.LANES), { handle, wallet, quote, reply, seal } = row; await seen(b, row); await clear(env.DB, { handle, wallet, quote, reply })
     const r = await env.DB.prepare('INSERT INTO list (handle, wallet, quote, reply, seal, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id').bind(handle, wallet, quote, reply, seal, now()).first()
     if (!r) throw new No((await env.DB.prepare('SELECT 1 FROM list WHERE handle = ?').bind(handle).first()) ? 'handle-taken' : (await env.DB.prepare('SELECT 1 FROM list WHERE wallet = ?').bind(wallet).first()) ? 'wallet-taken' : 'link-taken', 409); return { number: r.id }
   },
@@ -123,7 +131,7 @@ const { 'POST /join': join, 'POST /mine': mine } = doors
 doors['POST /join'] = async x => {
   try { return await join(x) } catch (e) {
     if (e instanceof No) throw e; console.error(e); const s = await room(x.env, 'state'); if (!s.open) throw new No('shut', 403)
-    const r = await room(x.env, 'wait', { row: checked(x.b, s.post, x.env.LANES), who: (await sha(x.env.SALT + (x.req.headers.get('CF-Connecting-IP') ?? ''))).slice(0, 24) }); if (r.error) throw new No(r.error, r.status); return { number: 0 }
+    const row = checked(x.b, s.post, x.env.LANES); await seen(x.b, row); const r = await room(x.env, 'wait', { row, who: (await sha(x.env.SALT + (x.req.headers.get('CF-Connecting-IP') ?? ''))).slice(0, 24) }); if (r.error) throw new No(r.error, r.status); return { number: 0 }
   }
 }
 doors['POST /mine'] = async x => {
