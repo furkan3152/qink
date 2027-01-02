@@ -74,8 +74,8 @@ Bunun kapısı kodda değil, `/admin` sayfasında.
 
 1. `/admin` sayfasına giriş koduyla gir, **Cüzdanımı ekle**ye bas ve imzala. Kod o anda kapanır, bundan sonra yalnızca cüzdanla girilir. Ekipten başkasını adresiyle eklersin.
 2. Duyuruyu X'te paylaş (`docs/x.md`), linkini kutuya yapıştır, **Listeyi aç**a bas.
-3. Otomatik kontrol yalnızca insan mı bot mu diye bakar, WL vermez. Sunucu iki gönderinin yazılan kullanıcı adına ait olduğunu ve bizim gönderimizle ilgili olduğunu X'e sorar. Doğruysa **İnsan** olur. X'in göstermediği gönderiler **Belirsiz**de kalır ve beş dakikada bir beşer beşer yeniden sorulur. Emin olduğun kişiyi **İnsan** düğmesiyle kendin geçirirsin.
-4. WL'yi sen dağıtırsın: **İnsan** sekmesinde tek tek **WL ver**e ya da **Ekrandakilere WL ver**e bas. Bota ve belirsize WL verilemez, toplam 1.111 kişide durur. Herkes durumunu `/check` sayfasında kullanıcı adıyla görür: insan olan "Not a bot" kartını, WL verilen "On the list" kartını alır.
+3. WL kendiliğinden verilir. Sunucu iki gönderinin yazılan kullanıcı adına ait olduğunu ve bizim gönderimizle ilgili olduğunu X'e sorar. Doğruysa kişi insandır ve ilk 1.111 kişi hemen WL alır. Sonra gelenler **Sırada** bekler, yer açılınca ilk sıradaki beş dakika içinde girer. X'in göstermediği gönderiler **Belirsiz**de kalır ve beş dakikada bir beşer beşer yeniden sorulur.
+4. Emin olduğun belirsiz kişiye **İnsan** de, yer varsa beş dakika içinde WL alır. WL'yi geri almak için **Ret** de. Herkes durumunu `/check` sayfasında kullanıcı adıyla görür: WL alan "On the list" kartını, sıradaki "Not a bot" kartını alır.
 5. **WL verilen cüzdanlar** düğmesi listeyi dosya olarak indirir, OpenSea Studio'daki ön mint aşamasına onu yüklersin.
 
 Sunucu `list/` klasöründe, Cloudflare'de çalışıyor. Site yeni bir alan adına taşınırsa yeni adresi sunucudaki `SITES` değerine ekle, yoksa başvurular reddedilir.

@@ -20,7 +20,7 @@ export function ListCard({ handle, cat, placed }: { handle: string; cat: number;
   }
   return <>
     {pic ? <img key={pic.url} src={pic.url} className="pass lit" width={CARD.w} height={CARD.h} data-ready alt={`@${handle} is ${placed ? 'on the list' : 'not a bot'}, with cat ${cat}`} /> : <div className="pass dark" aria-hidden />}
-    <p>{placed ? 'You have a place. The wallet you handed in can mint before everybody else.' : 'You are a person, and the cat knows it. This is not a place yet. We give the places to people ourselves, and this page shows when you have one.'}</p>
+    <p>{placed ? 'You are approved. The wallet you handed in can mint before everybody else.' : 'You are a person and you are in line. Places go out in order, and this page shows when you have one.'}</p>
     <div className="do"><button className="btn wide" disabled={!pic} onClick={tell}>Share it on X</button><button className="btn line" disabled={!pic} onClick={() => setWall(w => (w + 1) % WALLS.length)}>Another wall</button>{!phone && <button className="btn line" disabled={!pic} onClick={save}>Save it</button>}</div>
     <p className="quiet more" role="status">{note || (share ? 'Pick X in the menu. The card goes with it.' : phone ? 'You can also press and hold the card to save it.' : <a {...to(`/cats/${cat}`)}>Meet cat {cat}</a>)}</p>
   </>

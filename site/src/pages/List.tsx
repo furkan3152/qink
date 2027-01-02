@@ -11,7 +11,7 @@ import { ROOMS } from '../works/rooms'
 type Kept = { pass?: Pass; did?: string[]; quote?: string; reply?: string; wallet?: string; in?: boolean }
 const KEY = 'qink-shift', read = (): Kept => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') } catch { return {} } }, keep = (k: Kept) => { try { localStorage.setItem(KEY, JSON.stringify(k)) } catch { /* private window */ } }
 const x = (path: string, q: Record<string, string>) => `https://x.com/intent/${path}?${new URLSearchParams(q)}`, idOf = (url: string) => url.split('/').pop()!
-const STATES = { new: ['Still looking', 'We have your name, but X has not shown us your quote yet. We ask again every few minutes. If your account is private, open it. If you deleted a post, hand in new links.'], human: ['You are no bot', 'You are checked. This is not a place yet. We give the places to people ourselves, and this page shows when you have one.'], yes: ['You are on the shift', 'You have a place. The wallet below can mint before everybody else.'], no: ['Not this time', 'We could not find the quote, the comment or the pass on it. You can still mint when it opens for everybody.'] } as const
+const STATES = { new: ['Still looking', 'We have your name, but X has not shown us your quote yet. We ask again every few minutes. If your account is private, open it. If you deleted a post, hand in new links.'], human: ['Next in line', 'You are a person and you are in line. Places go out in order, and this page shows when you have one.'], yes: ['You are on the shift', 'You are approved. The wallet below can mint before everybody else.'], no: ['Not this time', 'We could not find the quote, the comment or the pass on it. You can still mint when it opens for everybody.'] } as const
 
 /** The night shift: press a pass, show it on X, hand in the links. */
 export function List() {
@@ -34,7 +34,7 @@ export function List() {
           {s.open && steps}
           <Press onPass={p => { save({ pass: p }); go(1) }} />
           <div className="do"><a className="btn line wide" {...to('/check')}>Am I on the list?</a></div>
-          <p className="quiet more">{shut ? 'The list itself opens with a post on X. You can press your pass now and have it ready.' : 'We check that you are no bot. Places to mint before everybody else go to people, and we give them out ourselves.'} We never ask for your 24 words, and nobody will write to you about this.</p>
+          <p className="quiet more">{shut ? 'The list itself opens with a post on X. You can press your pass now and have it ready.' : 'We check that you are no bot. The first 1,111 people mint before everybody else.'} We never ask for your 24 words, and nobody will write to you about this.</p>
         </>}
         {step === 1 && k.pass && <>
           <h2>{shut ? 'Your pass is ready' : 'Show it on X'}</h2>{!shut && steps}
