@@ -196,3 +196,13 @@ Görsel: `brand/x/bots-out.png` (yeniden yapmak için `scenes/magnet.py`). Sahne
 > All 6,284 are off it.
 >
 > Every sign-up was checked. Real cats stay.
+
+## Kontrol gönderisi
+
+Video: `brand/x/not-a-bot.mp4` (8 saniye, sesli). Sabit görsel: `brand/x/not-a-bot.png`. WL dağıtılınca kullanılacak görsel: `brand/x/on-the-list.png`.
+
+> One of these two is a cat
+>
+> Type your handle and see which one you are
+>
+> qinks.app/check
