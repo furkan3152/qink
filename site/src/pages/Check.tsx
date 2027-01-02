@@ -7,16 +7,15 @@ import { useBuilding, useFloor } from '../ui/Stage'
 import { to } from '../ui/route'
 import { ROOMS } from '../works/rooms'
 
-type Stand = 'yes' | 'line' | 'new' | 'no' | 'nobody'
-const SAYS: Record<Exclude<Stand, 'yes'>, [stamp: string, text: string]> = {
-  line: ['Next in line', 'You are on the list, but all 2,222 places are taken. When one opens, it goes to the first in line.'],
+type Stand = 'yes' | 'human' | 'new' | 'no' | 'nobody'
+const SAYS: Record<Exclude<Stand, 'yes' | 'human'>, [stamp: string, text: string]> = {
   new: ['Still looking', 'We have your name, but X has not shown us your quote yet. We ask again every few minutes. If your account is private, open it. If you deleted a post, hand in new links.'],
   no: ['Not this time', 'You can still mint when it opens for everybody.'],
   nobody: ['Not here', 'We have nobody by this name. Check the spelling. If you changed your username on X, try the old one.'],
 }
 const QUEUE = [7, 404, 1201, 1888, 2570, 3002], mine = () => { try { return (JSON.parse(localStorage.getItem('qink-shift') ?? '{}') as { pass?: { handle: string } }).pass?.handle ?? '' } catch { return '' } }
 
-/** Looks a name up on the list. Every name has its own cat: it is awake when that name is on the shift. */
+/** Looks a name up on the list. Every name has its own cat: it is awake when that name belongs to a person. */
 export function Check() {
   const b = useBuilding(), list = useList(), [name, setName] = useState(mine), [found, setFound] = useState<{ handle: string; cat: number; state: Stand } | null>(null), [bad, setBad] = useState(''), [busy, setBusy] = useState(false), [turn, setTurn] = useState(0), ahead = useRef<HTMLImageElement[]>([]), card = useRef<HTMLDivElement>(null)
   useFloor(b, ROOMS.length - 1)
@@ -27,14 +26,14 @@ export function Check() {
     e.preventDefault(); const handle = name.trim().replace(/^(https?:\/\/)?(www\.|mobile\.)?(x|twitter)\.com\//i, '').replace(/^@/, '').replace(/[/?].*$/, ''); setBad(''); setFound(null); if (!/^[A-Za-z0-9_]{1,15}$/.test(handle)) { setBad(new Refused('handle').message); return } setBusy(true)
     try {
       const [state, cat] = await Promise.all([ask<{ state: Stand }>('POST /check', { handle }).then(r => r.state, e => { if ((e as Refused).code === 'nobody') return 'nobody' as const; throw e }), partner(handle), new Promise(r => setTimeout(r, 700))])
-      const pic = new Image(); pic.src = pictureOf(state === 'nobody' ? 0 : cat, state === 'yes' ? 'awake' : 'asleep'); await pic.decode().catch(() => {}); setFound({ handle, cat, state }); if (state === 'yes') b?.knock()
+      const pic = new Image(); pic.src = pictureOf(state === 'nobody' ? 0 : cat, state === 'yes' || state === 'human' ? 'awake' : 'asleep'); await pic.decode().catch(() => {}); setFound({ handle, cat, state }); if (state === 'yes' || state === 'human') b?.knock()
     } catch (e) { setBad((e as Refused).code === 'silent' || (e as Refused).code === 'broken' ? 'The list did not answer. Ask again in a minute.' : (e as Error).message) } finally { setBusy(false) }
   }
   const s = found?.state
   return (
     <main className="deep site"><section className="room" id="check"><div><div className="sheet">
       <h1>Am I on the list?</h1>
-      <div ref={card} className="answer" aria-live="polite">{found && found.state === 'yes' ? <ListCard key={found.handle} handle={found.handle} cat={found.cat} /> : <>
+      <div ref={card} className="answer" aria-live="polite">{found && (s === 'yes' || s === 'human') ? <ListCard key={found.handle} handle={found.handle} cat={found.cat} placed={s === 'yes'} /> : <>
         <div className="card" data-state={s}>
           <img src={found ? pictureOf(s === 'nobody' ? 0 : found.cat, 'asleep') : busy ? pictureOf(QUEUE[turn % QUEUE.length], 'awake') : pictureOf(0, 'awake')} width={160} height={160} alt="" />
           <div><b>{found ? '@' + found.handle : busy ? 'One moment' : 'Who goes there?'}</b><span>{found ? (s === 'nobody' ? 'No cat on duty' : `With cat ${found.cat}`) : busy ? 'The cat is reading the list' : 'The cat has the list'}</span></div>

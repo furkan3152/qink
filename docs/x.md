@@ -165,7 +165,7 @@ Görseller `site/scripts/posts.mjs` ile üretilir. 9 ve 10 mint gününe kalır.
 
 **8.** `day-08-pass.png`. Kasa denemesinin ekran görüntüsünü isteme: o ekranda 24 kelime var, insanları kelimelerini paylaşmaya alıştırır.
 
-> Want on the list? Heres how
+> Want a shot at the list? Heres how
 >
 > Press your pass at qinks.app/list, quote our list post with it and tell the cat why you can stay awake
 >

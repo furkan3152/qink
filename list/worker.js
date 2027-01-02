@@ -74,9 +74,8 @@ function checked(b, at, lanes) {
   if (quote.id === reply.id || quote.id === post(at)?.id || reply.id === post(at)?.id) throw new No('same'); if (!written(quote.id, reply.id, post(at)?.id ?? 0, lanes)) throw new No('unreal'); if (!/^[0-9A-F]{8}$/.test(seal)) throw new No('seal')
   return { handle, wallet, quote: quote.url, reply: reply.url, seal }
 }
-/** How many places there are for people. Whoever comes after that waits in line. */
-const PLACES = 2222, looked = new WeakMap(), ABOUT = /q[!i]nk|the night shift|quantum vault/i, US = /\/\/(?:www\.)?(?:(?:x|twitter)\.com\/Qinknft|qinks\.app)\b/i
-const PLACE = `CASE WHEN COALESCE((SELECT n FROM tally WHERE state = 'yes'), 0) < ${PLACES} THEN 'yes' ELSE 'line' END`
+/** How many places can be given out. A person gives them: the check here only tells people from machines. */
+const PLACES = 1111, looked = new WeakMap(), ABOUT = /q[!i]nk|the night shift|quantum vault/i, US = /\/\/(?:www\.)?(?:(?:x|twitter)\.com\/Qinknft|qinks\.app)\b/i
 /** What X says about a post: whose it is and what is in it. '' is a post that X does not show, null is X not answering. X only hears the number. */
 async function about(url) {
   try { const r = await fetch('https://publish.x.com/oembed?omit_script=1&dnt=1&url=https://x.com/i/status/' + post(url).id, { signal: AbortSignal.timeout(7000) }); if (r.status === 404) return ''; if (!r.ok) return null; const j = await r.json(); return { who: String(j.author_url).split('/').pop().toLowerCase(), says: /<p[^>]*>([^]*)<\/p>/.exec(j.html ?? '')?.[1] ?? '' } } catch { return null }
@@ -96,12 +95,11 @@ async function seen(b, row, at) {
   if (looked.has(b)) return looked.get(b); const { q, r, me, sure } = await look(row, at)
   if (q === '' || r === '') throw new No('unseen'); if (q && q.who !== me) throw new No('quote-other'); if (r && r.who !== me) throw new No('reply-other'); if (sure === false && q && r) throw new No('elsewhere'); looked.set(b, sure === true); return sure === true
 }
-/** Every few minutes: free places go to the line, and names that X could not confirm are asked about again, a few at a time. */
+/** Every few minutes: names that X could not confirm are asked about again, a few at a time. */
 export async function round(env) {
   const db = env.DB, s = await settings(db); if (!s.post) return
-  await db.prepare(`UPDATE list SET state = 'yes' WHERE id IN (SELECT id FROM list WHERE state = 'line' ORDER BY id LIMIT MAX(0, ${PLACES} - COALESCE((SELECT n FROM tally WHERE state = 'yes'), 0)))`).run()
   const from = Number(s.round) || 0, rows = (await db.prepare("SELECT id, handle, quote, reply FROM list WHERE state = 'new' AND id > ? ORDER BY id LIMIT 5").bind(from).all()).results
-  for (const r of rows) if ((await look(r, s.post)).sure) await db.prepare(`UPDATE list SET state = ${PLACE} WHERE id = ? AND state = 'new'`).bind(r.id).run()
+  for (const r of rows) if ((await look(r, s.post)).sure) await db.prepare("UPDATE list SET state = 'human' WHERE id = ? AND state = 'new'").bind(r.id).run()
   const next = rows.length === 5 ? rows[4].id : 0; if (next !== from) await put(db, 'round', String(next)).run()
 }
 let taps = new Map(), minute = 0
@@ -119,7 +117,7 @@ const doors = {
     const db = env.DB, s = await settings(db); if (s.open !== '1' || !s.post) throw new No('shut', 403); await slow(env, req, 'join', 60, 3600)
     const row = checked(b, s.post, env.LANES), { handle, wallet, quote, reply, seal } = row, sure = await seen(b, row, s.post), same = '(handle = ?1 OR wallet = ?2 OR quote = ?3 OR reply = ?4)'; await clear(db, row)
     // whoever X confirms goes before a row that nobody could confirm, and keeps the number of their own
-    const old = sure ? await db.prepare("SELECT id, at FROM list WHERE handle = ? AND wallet = ? AND state = 'new'").bind(handle, wallet).first() : null, add = db.prepare(`INSERT INTO list (id, handle, wallet, quote, reply, seal, at, state) VALUES (?8, ?1, ?2, ?3, ?4, ?5, ?6, CASE WHEN ?7 = 0 THEN 'new' ELSE ${PLACE} END) ON CONFLICT DO NOTHING RETURNING id, state`).bind(handle, wallet, quote, reply, seal, old?.at ?? now(), sure ? 1 : 0, old?.id ?? null)
+    const old = sure ? await db.prepare("SELECT id, at FROM list WHERE handle = ? AND wallet = ? AND state = 'new'").bind(handle, wallet).first() : null, add = db.prepare(`INSERT INTO list (id, handle, wallet, quote, reply, seal, at, state) VALUES (?8, ?1, ?2, ?3, ?4, ?5, ?6, CASE WHEN ?7 = 0 THEN 'new' ELSE 'human' END) ON CONFLICT DO NOTHING RETURNING id, state`).bind(handle, wallet, quote, reply, seal, old?.at ?? now(), sure ? 1 : 0, old?.id ?? null)
     const r = sure ? (await db.batch([db.prepare(`DELETE FROM list WHERE +state = 'new' AND ${same} AND NOT EXISTS (SELECT 1 FROM list WHERE +state <> 'new' AND ${same})`).bind(handle, wallet, quote, reply), add]))[1].results[0] : await add.first(); if (r) return { number: r.id, state: r.state }
     // the same person again, perhaps from another phone
     const me = await db.prepare('SELECT id, state FROM list WHERE handle = ? AND wallet = ?').bind(handle, wallet).first(); if (me) return { number: me.id, state: me.state }
@@ -144,7 +142,12 @@ const inside = {
     if (state) { w.push('state = ?'); a.push(state) } if (find) { w.push("(handle LIKE ? ESCAPE '\\' OR wallet LIKE ? ESCAPE '\\' OR seal LIKE ? ESCAPE '\\')"); const f = `%${find.replace(/[\\%_]/g, '\\$&')}%`; a.push(f, f, f) }
     return { rows: (await env.DB.prepare(`SELECT * FROM list WHERE ${w.join(' AND ')} ORDER BY id LIMIT 100`).bind(...a).all()).results, sums: await sums(env.DB) }
   },
-  async 'POST /admin/mark'({ env, b }) { const ids = (Array.isArray(b.ids) ? b.ids : []).filter(Number.isInteger).slice(0, 100); if (!ids.length || !['new', 'yes', 'line', 'no', 'bot'].includes(b.state)) throw new No('mark'); await env.DB.batch(ids.map(i => env.DB.prepare('UPDATE list SET state = ? WHERE id = ?').bind(b.state, i))); return {} },
+  async 'POST /admin/mark'({ env, b }) { const ids = (Array.isArray(b.ids) ? b.ids : []).filter(Number.isInteger).slice(0, 100); if (!ids.length || !['new', 'human', 'yes', 'no', 'bot'].includes(b.state)) throw new No('mark')
+    if (b.state !== 'yes') { await env.DB.batch(ids.map(i => env.DB.prepare('UPDATE list SET state = ? WHERE id = ?').bind(b.state, i))); return {} }
+    // a place only ever goes to a person, and never to more people than there are places
+    await env.DB.batch(ids.map(i => env.DB.prepare("UPDATE list SET state = 'yes' WHERE id = ? AND state = 'human' AND COALESCE((SELECT n FROM tally WHERE state = 'yes'), 0) < ?").bind(i, PLACES)))
+    const left = (await env.DB.prepare(`SELECT state FROM list WHERE id IN (${ids.map(() => '?').join()}) AND state <> 'yes'`).bind(...ids).all()).results; if (left.length) throw new No(left.some(r => r.state === 'human') ? 'full' : 'people', 409); return {}
+  },
   async 'POST /admin/remove'({ env, b }) { if (!Number.isInteger(b.id)) throw new No('mark'); await env.DB.prepare('DELETE FROM list WHERE id = ?').bind(b.id).run(); return {} },
   async 'GET /admin/settings'({ env, me }) { const s = await settings(env.DB); return { open: s.open === '1', post: s.post ?? '', code: s.code !== 'off', me: me.who, admins: (await env.DB.prepare('SELECT wallet, at FROM admins ORDER BY at').all()).results } },
   async 'POST /admin/settings'({ env, b }) {

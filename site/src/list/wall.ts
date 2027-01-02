@@ -12,9 +12,9 @@ const SPOTS: Record<string, Spot> = {
 export const WALLS = ['frame-a', 'vault-a', 'roof-b', 'frame-b', 'vault-b', 'roof-a']
 const SIGN = "'Sofia Sans Extra Condensed Variable'", INK = '#120d1c'
 
-async function hang(c: HTMLCanvasElement, handle: string, cat: number, wall: string) {
+async function hang(c: HTMLCanvasElement, handle: string, cat: number, wall: string, placed: boolean) {
   const s = SPOTS[wall.split('-')[0]], [face] = [s.logo[3]], light = face !== '#15111f'
-  const [back, pic, mark] = await Promise.all([load(`/wall/${wall}.webp`), load(pictureOf(cat, 'awake')), load('data:image/svg+xml,' + encodeURIComponent(letters({ face, side: light ? '#0d0b18' : '#c98a3c', edge: light ? '#0d0b18' : '#f4dcb0', eye: '#ffd21f', steps: 20 }).replace('<svg ', '<svg width="701" height="272" '))), document.fonts.load(`900 99px ${SIGN}`)])
+  const [back, pic, mark] = await Promise.all([load(`/wall/${placed ? '' : 'human-'}${wall}.webp`), load(pictureOf(cat, 'awake')), load('data:image/svg+xml,' + encodeURIComponent(letters({ face, side: light ? '#0d0b18' : '#c98a3c', edge: light ? '#0d0b18' : '#f4dcb0', eye: '#ffd21f', steps: 20 }).replace('<svg ', '<svg width="701" height="272" '))), document.fonts.load(`900 99px ${SIGN}`)])
   const g = c.getContext('2d')!, K = 4; c.width = CARD.w; c.height = CARD.h; g.imageSmoothingEnabled = false; g.drawImage(back, 0, 0, c.width, c.height)
   const [x, y] = s.cat, side = 160; g.save(); if (s.round) { g.beginPath(); for (let j = 0; j < side; j++) { const h = Math.round(Math.sqrt(Math.max(0, 79 ** 2 - (j + .5 - 80) ** 2))); g.rect((x + 80 - h) * K, (y + j) * K, 2 * h * K, K) } g.clip() }
   g.drawImage(pic, x * K, y * K, side * K, side * K)
@@ -30,5 +30,5 @@ async function hang(c: HTMLCanvasElement, handle: string, cat: number, wall: str
   const d = p.getImageData(0, 0, t.width, t.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 200 ? 255 : d.data[i] > 105 ? 150 : 0; p.putImageData(d, 0, 0); g.drawImage(t, 0, 0, c.width, c.height)
   const [lx, ly, lw] = s.logo, lh = lw * 272 / 701; g.imageSmoothingEnabled = true; g.drawImage(mark, (lx - lw / 2) * K, (ly - lh / 2) * K, lw * K, lh * K)
 }
-/** The card of somebody who is on the list, as a file: their cat on one of the walls. */
-export async function wallFile(handle: string, cat: number, wall: string) { const c = document.createElement('canvas'); await hang(c, handle, cat, wall); return picture(c) }
+/** The card of a name as a file: their cat on one of the walls. The sign says that they have a place, or only that they are no bot. */
+export async function wallFile(handle: string, cat: number, wall: string, placed: boolean) { const c = document.createElement('canvas'); await hang(c, handle, cat, wall, placed); return picture(c) }
